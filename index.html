@@ -334,6 +334,20 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 .shelf-tools button.danger{color:#B3261E;border-color:#F0C6C1;background:#FFF4F2}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff;flex:1}
 </style>
+
+<style>
+/* Targeted UI refinements; preserve the existing palette and typography. */
+.alert-med-link{border:0;background:transparent;color:var(--pharm);padding:0;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.alert-list li{margin-block:2px}.sort-bar{display:none!important}
+.shelf-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.shelf-tools button{min-width:0;min-height:38px;border-radius:10px;padding:7px 10px;font:inherit;font-size:.82rem;font-weight:700}
+.shelf-tools button.danger{background:#FFF1EF;color:#B3261E;border-color:#F0C6C1}
+.med-delete-icon{width:28px;height:28px;display:inline-grid;place-items:center;border:1px solid #F0C6C1;border-radius:8px;background:#FFF4F2;color:#B3261E;font-size:1rem;line-height:1;padding:0}
+.menu-sort-group{border-block:1px solid #E1EBE5;margin:3px 0;padding:5px 0;display:grid;gap:3px}.menu-sort-group[hidden]{display:none}
+.menu-sort-title{padding:5px 13px 2px;color:#60776B;font-size:.78rem;font-weight:700}
+.menu-panel .menu-sort-group button{padding:9px 13px;font-size:.86rem}.menu-panel .menu-sort-group button.chosen{background:#E7F4ED;color:#075B3E;font-weight:800}
+@media(prefers-color-scheme:dark){.med-delete-icon,.shelf-tools button.danger{background:#3E1815;border-color:#74403B;color:#FFAAA2}}
+</style>
 </head>
 <body>
 <header class="sign"><div class="in brand-head">
@@ -344,6 +358,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
     <nav class="menu-panel" id="menuPanel" hidden aria-label="منوی اصلی">
       <button type="button" data-menu="add">＋ افزودن دارو</button>
       <button type="button" data-menu="search">⌕ جستجوی دارو</button>
+      <div class="menu-sort-group" id="menuSortGroup" hidden><div class="menu-sort-title">مرتب‌سازی قفسهٔ جاری</div><button type="button" data-menu-sort="expiry" id="menuSortExpiry">بر اساس تاریخ انقضا</button><button type="button" data-menu-sort="name" id="menuSortName">بر اساس نام دارو</button></div>
       <button type="button" data-menu="copy">کپی فهرست داروها</button>
       <button type="button" data-menu="backup">پشتیبان‌گیری و بازیابی</button>
       <button type="button" data-menu="export">خروجی فهرست</button>
@@ -537,6 +552,7 @@ var STAMP={bad:'منقضی',warn:'نزدیک انقضا',ok:'سالم'};
 var LOW_QTY=2;
 var openCabinets={};
 var cabinetMotion={};
+var activeSortShelf=null;
 
 function render(){
   var all=state.items.map(function(it){var i=info(it);i.it=it;return i});
@@ -550,7 +566,7 @@ function render(){
   var ab=$('#alertBanner'),al=$('#alertList');
   if(near.length){
     ab.hidden=false;ab.classList.add('show');
-    al.innerHTML=near.slice(0,6).map(function(x){return '<li>'+esc(x.it.name)+' — <b>'+x.left+'</b>'+(x.it.sample?' <small>(نمونه)</small>':'')+'</li>'}).join('');
+    al.innerHTML=near.slice(0,6).map(function(x){return '<li><button type="button" class="alert-med-link" data-alert-med="'+esc(x.it.id)+'">'+esc(x.it.name)+'</button> — <b>'+x.left+'</b>'+(x.it.sample?' <small>(نمونه)</small>':'')+'</li>'}).join('');
   }else{ab.hidden=true;ab.classList.remove('show');al.innerHTML=''}
 
   // Backup reminder appears only when no backup has been copied in the last 30 days.
@@ -585,7 +601,7 @@ function render(){
           '<span class="cabinet-label"><strong>'+esc(g)+'</strong><small>'+(opened?'برای جمع‌کردن فهرست لمس کن':'برای دیدن داروها لمس کن')+'</small></span>'+
           '<span class="cabinet-count">'+fa(map[g].length)+' قلم</span><span class="cabinet-chevron" aria-hidden="true">'+(opened?'−':'+')+'</span></button>'+
         '<div class="cabinet-inside" aria-hidden="'+(!opened)+'"><div class="cabinet-inner">'+
-          (opened?'<div class="sort-bar"><button type="button" data-sort="'+esc(g)+'" data-mode="expiry" class="'+(mode==='expiry'?'active':'')+'">مرتب‌سازی: انقضا</button><button type="button" data-sort="'+esc(g)+'" data-mode="name" class="'+(mode==='name'?'active':'')+'">مرتب‌سازی: نام</button></div>'+(g!==NO_SHELF?'<div class="shelf-tools"><button type="button" data-shelf-edit="'+esc(g)+'">تغییر نام قفسه</button><button type="button" class="danger" data-shelf-del="'+esc(g)+'">حذف قفسه</button></div>':''):'')+
+          (opened?(g!==NO_SHELF?'<div class="shelf-tools"><button type="button" data-shelf-edit="'+esc(g)+'">تغییر نام</button><button type="button" class="danger" data-shelf-del="'+esc(g)+'">حذف قفسه</button></div>':''):'')+
           '<div class="row">'+sorted.map(card).join('')+'</div></div></div></section>';
     }).join('');
   }
@@ -600,7 +616,7 @@ function card(x){
     '<p class="exp">انقضا: '+x.label+(x.glabel?' <bdi dir="ltr" class="gl">'+x.glabel+'</bdi>':'')+' · <b>'+x.left+'</b></p>'+
     (it.qty<=LOW_QTY?'<p class="note"><b>موجودی کم:</b> فقط '+fa(it.qty)+' '+esc(it.unit)+' باقی مانده</p>':'')+
     (it.note?'<p class="note">'+esc(it.note)+'</p>':'')+
-    '<div class="links"><button class="edit" type="button" data-act="edit">ویرایش</button><a class="glink" href="'+gurl(it.name+(it.type?' '+it.type:''))+'" target="_blank" rel="noopener noreferrer">کاربرد و دوز در گوگل</a></div></article>'
+    '<div class="links"><button class="edit" type="button" data-act="edit">ویرایش</button><button class="med-delete-icon" type="button" data-act="delete" aria-label="حذف '+esc(it.name)+'" title="حذف دارو">🗑</button><a class="glink" href="'+gurl(it.name+(it.type?' '+it.type:''))+'" target="_blank" rel="noopener noreferrer">کاربرد و دوز در گوگل</a></div></article>'
 }
 
 /* sheet */
@@ -699,6 +715,7 @@ function openLocSheet(mode,name){
 function closeLocSheet(){$('#locSheet').hidden=true;locAct=null}
 function afterLocChange(oldN,newN,msg){
   if(newN){openCabinets[newN]=openCabinets[oldN];if(state.sortMode[oldN]){state.sortMode[newN]=state.sortMode[oldN]}}
+  if(activeSortShelf===oldN)activeSortShelf=newN||null;
   delete openCabinets[oldN];delete state.sortMode[oldN];
   if($('#f-loc').value===oldN)$('#f-loc').value=newN;
   render();toast(msg);
@@ -820,21 +837,22 @@ $('#chips').addEventListener('click',function(e){var b=e.target.closest('[data-f
 $('#demo').addEventListener('click',function(e){
   if(e.target.id==='clearDemo'){state.items=state.items.filter(function(i){return!i.sample});save();render()}
 });
+$('#alertList').addEventListener('click',function(e){var b=e.target.closest('[data-alert-med]');if(!b)return;var it=state.items.filter(function(x){return x.id===b.dataset.alertMed})[0];if(!it)return;var shelf=it.loc||NO_SHELF;openCabinets[shelf]=true;activeSortShelf=shelf;state.filter='all';state.q='';$('#q').value='';render();var box=Array.from(document.querySelectorAll('[data-cabinet-box]')).filter(function(x){return x.dataset.cabinetBox===shelf})[0];setTimeout(function(){var card=document.querySelector('.med[data-id="'+it.id+'"]');var target=card||box;if(!target)return;target.scrollIntoView({behavior:'smooth',block:'center'});if(card){card.style.transition='box-shadow .3s';card.style.boxShadow='0 0 0 4px var(--pharm)';setTimeout(function(){card.style.boxShadow=''},2200)}},250)});
 $('#list').addEventListener('click',function(e){
   var se=e.target.closest('[data-shelf-edit]');if(se){openLocSheet('rename',se.dataset.shelfEdit);return}
   var sd=e.target.closest('[data-shelf-del]');if(sd){openLocSheet('delete',sd.dataset.shelfDel);return}
-  var sortBtn=e.target.closest('[data-sort]');
-  if(sortBtn){state.sortMode[sortBtn.dataset.sort]=sortBtn.dataset.mode;render();return}
   var door=e.target.closest('[data-cabinet]');
   if(door){
     var cabinetName=door.dataset.cabinet;
     openCabinets[cabinetName]=!openCabinets[cabinetName];
+    if(openCabinets[cabinetName])activeSortShelf=cabinetName;else if(activeSortShelf===cabinetName)activeSortShelf=null;
     render();
     return
   }
   var b=e.target.closest('[data-act]');if(!b)return;
   var id=b.closest('.med').dataset.id,act=b.dataset.act;
   if(act==='edit'){openSheet(id);return}
+  if(act==='delete'){var target=state.items.filter(function(i){return i.id===id})[0];if(!target)return;if(!window.confirm('داروی «'+target.name+'» حذف شود؟'))return;state.items=state.items.filter(function(i){return i.id!==id});save();render();toast('دارو حذف شد');return}
   state.items.forEach(function(i){if(i.id===id){i.qty=Math.max(0,i.qty+(act==='inc'?1:-1));i.sample=false}});
   save();render();
 });
@@ -936,9 +954,10 @@ function armExpirySound(){
 }
 $('#help').onclick=openTour;
 var menuToggle=$('#menuToggle'),menuPanel=$('#menuPanel');
-function setMenu(open){menuPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'بستن منو':'باز کردن منو')}
+function refreshMenuSort(){var group=$('#menuSortGroup'),valid=!!activeSortShelf&&!!openCabinets[activeSortShelf];group.hidden=!valid;if(!valid)return;var mode=state.sortMode[activeSortShelf]||'expiry';$('#menuSortExpiry').classList.toggle('chosen',mode==='expiry');$('#menuSortName').classList.toggle('chosen',mode==='name');$('#menuSortExpiry').textContent=(mode==='expiry'?'✓ ':'')+'بر اساس تاریخ انقضا';$('#menuSortName').textContent=(mode==='name'?'✓ ':'')+'بر اساس نام دارو'}
+function setMenu(open){if(open)refreshMenuSort();menuPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'بستن منو':'باز کردن منو')}
 menuToggle.onclick=function(){setMenu(menuPanel.hidden)};
-menuPanel.addEventListener('click',function(e){var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
+menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
 document.addEventListener('click',function(e){if(!e.target.closest('.menu-wrap'))setMenu(false)});
 
 initSheet();load();render();

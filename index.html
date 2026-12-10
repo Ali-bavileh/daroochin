@@ -984,18 +984,27 @@ function restoreFromText(raw){
 /* files: write to cache and open the Android share sheet; falls back to a normal download in a browser */
 function P(n){try{return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n]||null}catch(e){return null}}
 function fileStamp(){var n=new Date(),j=d2j(g2d(n.getFullYear(),n.getMonth()+1,n.getDate()));return j.jy+'-'+pad(j.jm)+'-'+pad(j.jd)}
+function nativeApp(){try{return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())}catch(e){return false}}
 async function sendFile(name,text,mime,title){
   var fs=P('Filesystem'),sh=P('Share');
-  if(fs&&sh){
-    var r=await fs.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});
+  if(nativeApp()||(fs&&sh)){
+    if(!fs||!sh)throw new Error('افزونهٔ '+(!fs?'Filesystem':'Share')+' در این نسخهٔ اپ نصب نیست');
+    var r=await Promise.race([fs.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'}),new Promise(function(_,rej){setTimeout(function(){rej(new Error('نوشتن فایل بیش از ۱۵ ثانیه طول کشید'))},15000)})]);
     await sh.share({title:title,dialogTitle:title,files:[r.uri]});
     return 'shared';
   }
   var blob=new Blob([text],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);
   return 'downloaded';
 }
-function fileFail(e){toast(/cancel/i.test(String(e&&e.message||e))?'انصراف داده شد':'ساخت فایل انجام نشد')}
+function fileFail(e){
+  var m=String(e&&e.message||e||'');
+  if(/cancel/i.test(m)){toast('انصراف داده شد');return}
+  var msg='ساخت فایل انجام نشد: '+m.slice(0,200);
+  var er=$('#bkErr');
+  if(!$('#bkSheet').hidden){er.textContent=msg;er.hidden=false}else toast(msg,6000);
+}
 $('#bkFile').onclick=function(){
+  $('#bkErr').hidden=true;toast('در حال ساخت فایل…',1500);
   var txt=JSON.stringify({app:'daroo-khaneh',v:1,saved:fileStamp(),items:state.items.filter(function(i){return !i.sample})});
   sendFile('daroochin-backup-'+fileStamp()+'.json',txt,'application/json','پشتیبان داروچین').then(function(){
     try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){}

@@ -347,6 +347,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 .menu-sort-title{padding:5px 13px 2px;color:#60776B;font-size:.78rem;font-weight:700}
 .menu-panel .menu-sort-group button{padding:9px 13px;font-size:.86rem}.menu-panel .menu-sort-group button.chosen{background:#E7F4ED;color:#075B3E;font-weight:800}
 @media(prefers-color-scheme:dark){.med-delete-icon,.shelf-tools button.danger{background:#3E1815;border-color:#74403B;color:#FFAAA2}}
+.qclose{display:inline-flex;align-items:center;gap:6px;margin:8px 0 2px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:inherit;padding:7px 15px;font:inherit;font-size:.84rem;font-weight:700}.qclose[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -372,6 +373,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 <main class="in">
   <div class="tools">
     <input class="search" id="q" hidden type="search" placeholder="جستجوی دارو، نوع، قفسه یا یادداشت…" autocomplete="off" aria-label="جستجو">
+    <button class="qclose" id="qClose" type="button" hidden>✕ بستن جستجو</button>
     <div class="chips" id="chips" role="group" aria-label="فیلتر وضعیت"></div>
     <section class="alert-banner" id="alertBanner" aria-live="polite" hidden>
       <strong>داروهای نزدیک به انقضا:</strong>
@@ -397,11 +399,17 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 <div class="sheet" id="bkSheet" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="bt">
     <h2 id="bt">پشتیبان‌گیری</h2>
-    <p class="hint">داده‌ها فقط روی همین گوشی هستند و با پاک شدن اطلاعات مرورگر از بین می‌روند. متن پشتیبان را کپی کن و جایی امن نگه دار، مثلاً پیام‌های ذخیره‌شده تلگرام.</p>
-    <div class="acts"><button class="btn main" type="button" id="bkCopy">کپی پشتیبان</button></div>
-    <div class="field"><label for="bk-text">برای بازیابی، متن پشتیبان را اینجا بچسبان</label><textarea id="bk-text" rows="5" spellcheck="false"></textarea></div>
+    <p class="hint">داده‌ها فقط روی همین گوشی هستند و با پاک شدن اطلاعات اپ از بین می‌روند. یک فایل پشتیبان بساز و آن را جایی امن نگه دار، مثلاً پیام‌های ذخیره‌شدهٔ تلگرام یا ایمیل خودت.</p>
+    <div class="acts"><button class="btn main" type="button" id="bkFile">ساخت و ذخیرهٔ فایل پشتیبان</button></div>
+    <div class="acts"><button class="btn" type="button" id="bkPickBtn">بازیابی از فایل پشتیبان</button><input type="file" id="bkPick" accept=".json,application/json,text/plain" hidden></div>
+    <p class="hint">بازیابی، داروهای فایل را با فهرست فعلی ادغام می‌کند.</p>
     <p class="err" id="bkErr" hidden></p>
-    <div class="acts"><button class="btn main" type="button" id="bkRestore">بازیابی و ادغام با فهرست فعلی</button><button class="btn" type="button" id="bkClose">بستن</button></div>
+    <details><summary class="hint">روش متنی: کپی و چسباندن</summary>
+      <div class="acts"><button class="btn" type="button" id="bkCopy">کپی پشتیبان به‌صورت متن</button></div>
+      <div class="field"><label for="bk-text">برای بازیابی، متن پشتیبان را اینجا بچسبان</label><textarea id="bk-text" rows="5" spellcheck="false"></textarea></div>
+      <div class="acts"><button class="btn" type="button" id="bkRestore">بازیابی از متن</button></div>
+    </details>
+    <div class="acts"><button class="btn" type="button" id="bkClose">بستن</button></div>
   </div>
 </div>
 <div class="tour" id="tour" role="dialog" aria-modal="true" aria-label="معرفی اپ" hidden>
@@ -418,6 +426,16 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
     <div class="field"><label for="n-on"><input id="n-on" type="checkbox" style="width:auto;margin-inline-start:8px"> اعلان‌ها روشن باشد</label></div>
     <div class="field"><label for="n-time">ساعت اعلان</label><input id="n-time" type="time" value="09:00"></div>
     <div class="acts"><button class="btn main" type="button" id="nSave">ذخیره</button><button class="btn" type="button" id="nTest">اعلان آزمایشی (۵ ثانیه)</button><button class="btn" type="button" id="nClose">بستن</button></div>
+  </div>
+</div>
+<div class="sheet" id="mvSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mvt">
+    <h2 id="mvt">انتقال داروهای بدون قفسه</h2>
+    <p class="hint" id="mvHint"></p>
+    <div class="field"><label for="mv-loc">قفسهٔ مقصد</label><select id="mv-loc"></select></div>
+    <div class="field"><label for="mv-new">یا نام یک قفسهٔ جدید</label><input id="mv-new" type="text" maxlength="40" autocomplete="off" placeholder="مثلاً یخچال"></div>
+    <p class="err" id="mvErr" hidden></p>
+    <div class="acts"><button class="btn main" type="button" id="mvOk">انتقال</button><button class="btn" type="button" id="mvCancel">انصراف</button></div>
   </div>
 </div>
 <div class="sheet" id="locSheet" hidden>
@@ -611,7 +629,7 @@ function render(){
           '<span class="cabinet-label"><strong>'+esc(g)+'</strong><small>'+(opened?'برای جمع‌کردن فهرست لمس کن':'برای دیدن داروها لمس کن')+'</small></span>'+
           '<span class="cabinet-count">'+fa(map[g].length)+' قلم</span><span class="cabinet-chevron" aria-hidden="true">'+(opened?'−':'+')+'</span></button>'+
         '<div class="cabinet-inside" aria-hidden="'+(!opened)+'"><div class="cabinet-inner">'+
-          (opened?(g!==NO_SHELF?'<div class="shelf-tools"><button type="button" data-shelf-edit="'+esc(g)+'">تغییر نام</button><button type="button" class="danger" data-shelf-del="'+esc(g)+'">حذف قفسه</button></div>':''):'')+
+          (opened?(g===NO_SHELF?noShelfTools():g!==NO_SHELF?'<div class="shelf-tools"><button type="button" data-shelf-edit="'+esc(g)+'">تغییر نام</button><button type="button" class="danger" data-shelf-del="'+esc(g)+'">حذف قفسه</button></div>':''):'')+
           '<div class="row">'+sorted.map(card).join('')+'</div></div></div></section>';
     }).join('');
   }
@@ -698,11 +716,51 @@ function renameLocation(oldN,newN){
   setCustomLocations(cust);setHiddenLocations(hid);save();
 }
 function deleteLocation(name){
-  state.items.forEach(function(i){if(i.loc===name)i.loc=''});
+  state.items.forEach(function(i){if(i.loc===name){i.prevLoc=name;i.loc=''}});
   setCustomLocations(getCustomLocations().filter(function(x){return x!==name}));
   var hid=getHiddenLocations();
   if(DEFAULT_LOCS.indexOf(name)>-1&&hid.indexOf(name)<0){hid.push(name);setHiddenLocations(hid)}
   save();
+}
+
+function noShelfTools(){
+  var by={},cnt=0;
+  state.items.forEach(function(i){if(!i.loc){cnt++;if(i.prevLoc)by[i.prevLoc]=(by[i.prevLoc]||0)+1}});
+  var h=Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,3).map(function(n){
+    return '<button type="button" data-shelf-restore="'+esc(n)+'" style="grid-column:1/-1">↩ بازگردانی قفسهٔ «'+esc(n)+'» ('+fa(by[n])+' دارو)</button>'}).join('');
+  if(cnt)h+='<button type="button" data-shelf-bulk="1" style="grid-column:1/-1">انتقال همهٔ '+fa(cnt)+' دارو به یک قفسه</button>';
+  return h?'<div class="shelf-tools">'+h+'</div>':'';
+}
+function restoreShelf(name){
+  var n=0;
+  state.items.forEach(function(i){if(!i.loc&&i.prevLoc===name){i.loc=name;delete i.prevLoc;n++}});
+  setHiddenLocations(getHiddenLocations().filter(function(x){return x!==name}));
+  if(DEFAULT_LOCS.indexOf(name)<0){var c=getCustomLocations();if(!c.some(function(x){return sameLoc(x,name)})){c.push(name);setCustomLocations(c)}}
+  openCabinets[name]=true;activeSortShelf=name;save();render();
+  toast('قفسهٔ «'+name+'» با '+fa(n)+' دارو برگشت',3500);
+}
+function openMoveSheet(){
+  var cnt=state.items.filter(function(i){return !i.loc}).length;
+  if(!cnt){toast('دارویی بدون قفسه نیست');return}
+  var opts=allLocations().filter(function(v){return v!==NO_SHELF});
+  $('#mvHint').textContent='همهٔ '+fa(cnt)+' داروی «'+NO_SHELF+'» به قفسه‌ای که انتخاب می‌کنی می‌رود.';
+  $('#mv-loc').innerHTML='<option value="">قفسه را انتخاب کن…</option>'+opts.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>'}).join('');
+  $('#mv-new').value='';$('#mvErr').hidden=true;$('#mvSheet').hidden=false;
+}
+function closeMoveSheet(){$('#mvSheet').hidden=true}
+function initMoveSheet(){
+  $('#mvCancel').onclick=closeMoveSheet;
+  $('#mvSheet').addEventListener('click',function(e){if(e.target.id==='mvSheet')closeMoveSheet()});
+  $('#mvOk').onclick=function(){
+    var er=$('#mvErr'),nv=$('#mv-new').value.trim(),target=nv||$('#mv-loc').value;
+    if(!target){er.textContent='یک قفسه انتخاب کن یا نام قفسهٔ جدید را بنویس.';er.hidden=false;return}
+    if(target===NO_SHELF){er.textContent='این نام برای داروهای بدون قفسه رزرو شده است.';er.hidden=false;return}
+    var ex=allLocations().filter(function(x){return sameLoc(x,target)})[0];
+    if(ex)target=ex;else{var c=getCustomLocations();c.push(target);setCustomLocations(c)}
+    var n=0;state.items.forEach(function(i){if(!i.loc){i.loc=target;delete i.prevLoc;n++}});
+    openCabinets[target]=true;activeSortShelf=target;save();render();closeMoveSheet();
+    toast(fa(n)+' دارو به «'+target+'» رفت',3000);
+  };
 }
 var locAct=null;
 function openLocSheet(mode,name){
@@ -715,7 +773,7 @@ function openLocSheet(mode,name){
     $('#lField').hidden=false;$('#l-name').value=name;
     $('#lOk').textContent='ذخیره';$('#lOk').className='btn main';
   }else{
-    $('#lHint').textContent=n?('قفسه «'+name+'» حذف می‌شود. '+fa(n)+' داروی داخل آن پاک نمی‌شود و به «'+NO_SHELF+'» می‌رود. بعداً با ویرایش هر دارو می‌توانی قفسه جدید برایش انتخاب کنی.'):('قفسه «'+name+'» حذف می‌شود.');
+    $('#lHint').textContent=n?('قفسه «'+name+'» حذف می‌شود. '+fa(n)+' داروی داخل آن پاک نمی‌شود و به «'+NO_SHELF+'» می‌رود. اگر اشتباهی حذف کردی، در «'+NO_SHELF+'» دکمهٔ «بازگردانی» هست و همهٔ داروها را یکجا برمی‌گرداند.'):('قفسه «'+name+'» حذف می‌شود.');
     $('#lField').hidden=true;
     $('#lOk').textContent='حذف قفسه';$('#lOk').className='btn danger';
   }
@@ -745,7 +803,9 @@ function initLocSheet(){
       if(allLocations().some(function(x){return x!==a.name&&sameLoc(x,v)})){er.textContent='قفسه‌ای با این نام از قبل هست.';er.hidden=false;return}
       renameLocation(a.name,v);closeLocSheet();afterLocChange(a.name,v,'نام قفسه تغییر کرد');
     }else{
+      var moved=state.items.filter(function(i){return i.loc===a.name}).length;
       deleteLocation(a.name);closeLocSheet();afterLocChange(a.name,'','قفسه حذف شد');
+      if(moved){openCabinets[NO_SHELF]=true;render();toast('قفسه حذف شد. برای برگرداندن داروها، در «'+NO_SHELF+'» دکمهٔ «بازگردانی» را بزن',6000);setTimeout(function(){var b=document.querySelector('[data-cabinet-box="'+NO_SHELF+'"]');if(b&&b.scrollIntoView)b.scrollIntoView({behavior:'smooth',block:'start'})},80)}
     }
   };
 }
@@ -818,7 +878,7 @@ function openSheet(id){
   setTimeout(function(){$('#f-name').focus()},30);
 }
 function closeSheet(){$('#sheet').hidden=true;state.editing=null}
-function toast(t){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},2200)}
+function toast(t,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||2200)}
 
 $('#form').addEventListener('submit',function(e){
   e.preventDefault();
@@ -843,6 +903,9 @@ $('#del').onclick=function(){
   delArmed=setTimeout(function(){delArmed=null;$('#del').textContent='حذف'},3000);
 };
 $('#q').addEventListener('input',function(e){state.q=e.target.value;render()});
+function closeSearch(){var q=$('#q');q.value='';state.q='';q.hidden=true;$('#qClose').hidden=true;q.blur();render()}
+$('#qClose').onclick=closeSearch;
+$('#q').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('#q').blur()}});
 $('#chips').addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(b){state.filter=b.dataset.f;render()}});
 $('#demo').addEventListener('click',function(e){
   if(e.target.id==='clearDemo'){state.items=state.items.filter(function(i){return!i.sample});save();render()}
@@ -851,6 +914,8 @@ $('#alertList').addEventListener('click',function(e){var b=e.target.closest('[da
 $('#list').addEventListener('click',function(e){
   var se=e.target.closest('[data-shelf-edit]');if(se){openLocSheet('rename',se.dataset.shelfEdit);return}
   var sd=e.target.closest('[data-shelf-del]');if(sd){openLocSheet('delete',sd.dataset.shelfDel);return}
+  var sr=e.target.closest('[data-shelf-restore]');if(sr){restoreShelf(sr.dataset.shelfRestore);return}
+  var sb=e.target.closest('[data-shelf-bulk]');if(sb){openMoveSheet();return}
   var door=e.target.closest('[data-cabinet]');
   if(door){
     var cabinetName=door.dataset.cabinet;
@@ -878,7 +943,7 @@ $('#export').onclick=function(){
   var rows=[['نام دارو','نوع','تعداد','واحد','تاریخ انقضا شمسی','محل نگهداری','یادداشت']];
   state.items.forEach(function(it){var e=it.exp;rows.push([it.name,it.type||'',it.qty,it.unit,(e.y+'/'+pad(e.m)+'/'+pad(e.d||0)),it.loc||'',it.note||''])});
   var csv='\uFEFF'+rows.map(function(r){return r.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
-  var blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='daroo-khaneh.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);toast('فایل فهرست آماده شد');
+  sendFile('daroochin-list-'+fileStamp()+'.csv',csv,'text/csv;charset=utf-8','فهرست داروها').then(function(){toast('فایل فهرست آماده شد')},fileFail);
 };
 
 /* backup */
@@ -890,13 +955,13 @@ $('#bkSheet').addEventListener('click',function(e){if(e.target.id==='bkSheet')$(
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#bkSheet').hidden)$('#bkSheet').hidden=true});
 $('#bkCopy').onclick=function(){
 
-  var txt=JSON.stringify({app:'daroo-khaneh',v:1,items:state.items});
+  var txt=JSON.stringify({app:'daroo-khaneh',v:1,items:state.items.filter(function(i){return !i.sample})});
   try{navigator.clipboard.writeText(txt).then(function(){try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){};$('#backupReminder').hidden=true;toast('پشتیبان کپی شد')},function(){bkFallback(txt)})}catch(e){bkFallback(txt)}
 };
-$('#bkRestore').onclick=function(){
-  var er=$('#bkErr');
+function restoreFromText(raw){
+  var er=$('#bkErr');er.hidden=true;
   try{
-    var d=JSON.parse($('#bk-text').value.trim());
+    var d=JSON.parse(String(raw).replace(/^\uFEFF/,'').trim());
     if(!d||d.app!=='daroo-khaneh'||!Array.isArray(d.items))throw 0;
     var map={},n=0;
     state.items.forEach(function(i){if(!i.sample)map[i.id]=i});
@@ -913,8 +978,33 @@ $('#bkRestore').onclick=function(){
     state.items=Object.keys(map).map(function(k){return map[k]});
     // Legacy d.codes data is ignored: this version uses the built-in TYPES list.
     save();render();$('#bkSheet').hidden=true;toast(fa(n)+' دارو بازیابی شد');
-  }catch(e){er.textContent='متن پشتیبان معتبر نیست. همان متنی را که کپی کرده بودی بچسبان.';er.hidden=false}
+  }catch(e){er.textContent='فایل یا متن پشتیبان معتبر نیست.';er.hidden=false}
+}
+
+/* files: write to cache and open the Android share sheet; falls back to a normal download in a browser */
+function P(n){try{return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins[n]||null}catch(e){return null}}
+function fileStamp(){var n=new Date(),j=d2j(g2d(n.getFullYear(),n.getMonth()+1,n.getDate()));return j.jy+'-'+pad(j.jm)+'-'+pad(j.jd)}
+async function sendFile(name,text,mime,title){
+  var fs=P('Filesystem'),sh=P('Share');
+  if(fs&&sh){
+    var r=await fs.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});
+    await sh.share({title:title,dialogTitle:title,files:[r.uri]});
+    return 'shared';
+  }
+  var blob=new Blob([text],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);
+  return 'downloaded';
+}
+function fileFail(e){toast(/cancel/i.test(String(e&&e.message||e))?'انصراف داده شد':'ساخت فایل انجام نشد')}
+$('#bkFile').onclick=function(){
+  var txt=JSON.stringify({app:'daroo-khaneh',v:1,saved:fileStamp(),items:state.items.filter(function(i){return !i.sample})});
+  sendFile('daroochin-backup-'+fileStamp()+'.json',txt,'application/json','پشتیبان داروچین').then(function(){
+    try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){}
+    $('#backupReminder').hidden=true;toast('فایل پشتیبان آماده شد');
+  },fileFail);
 };
+$('#bkRestore').onclick=function(){restoreFromText($('#bk-text').value)};
+$('#bkPickBtn').onclick=function(){$('#bkPick').click()};
+$('#bkPick').onchange=function(){var f=this.files&&this.files[0];this.value='';if(!f)return;var rd=new FileReader();rd.onload=function(){restoreFromText(String(rd.result||''))};rd.onerror=function(){var er=$('#bkErr');er.textContent='خواندن فایل انجام نشد.';er.hidden=false};rd.readAsText(f)};
 
 /* intro tour: three screens, the last one is the disclaimer and cannot be skipped */
 var ti=0;
@@ -968,10 +1058,10 @@ var menuToggle=$('#menuToggle'),menuPanel=$('#menuPanel');
 function refreshMenuSort(){var group=$('#menuSortGroup'),valid=!!activeSortShelf&&!!openCabinets[activeSortShelf];group.hidden=!valid;if(!valid)return;var mode=state.sortMode[activeSortShelf]||'expiry';$('#menuSortExpiry').classList.toggle('chosen',mode==='expiry');$('#menuSortName').classList.toggle('chosen',mode==='name');$('#menuSortExpiry').textContent=(mode==='expiry'?'✓ ':'')+'بر اساس تاریخ انقضا';$('#menuSortName').textContent=(mode==='name'?'✓ ':'')+'بر اساس نام دارو'}
 function setMenu(open){if(open)refreshMenuSort();menuPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'بستن منو':'باز کردن منو')}
 menuToggle.onclick=function(){setMenu(menuPanel.hidden)};
-menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='notif')nOpen();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
+menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#qClose').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='notif')nOpen();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
 document.addEventListener('click',function(e){if(!e.target.closest('.menu-wrap'))setMenu(false)});
 
-initSheet();load();render();
+initSheet();initMoveSheet();load();render();
 
 /* ===== Expiry notifications (Capacitor Local Notifications; works with the app closed) ===== */
 var NKEY='daroochin-notif',N_OFFSETS=[30,7,0],nBusy=false,nAgain=false,nTimer=null;
@@ -1035,6 +1125,20 @@ $('#nTest').onclick=async function(){
   try{await p.createChannel({id:'expiry',name:'هشدار انقضای دارو',description:'یادآوری نزدیک شدن تاریخ انقضای داروها',importance:4,visibility:1})}catch(e){}
   try{await p.schedule({notifications:[{id:900001,title:'داروچین',body:'این یک اعلان آزمایشی است',channelId:'expiry',schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true}}]});toast('تا ۵ ثانیه دیگر اعلان می‌آید؛ می‌توانی اپ را ببندی')}catch(e){toast('زمان‌بندی اعلان انجام نشد')}
 };
+
+/* Android back button: close the top-most open layer first, leave the app only when nothing is open */
+function closeTopLayer(){
+  var t=$('#tour');if(t&&!t.hidden){if(ti>0)showSlide(ti-1);return true}
+  if(!$('#locSheet').hidden){closeLocSheet();return true}
+  if(!$('#mvSheet').hidden){closeMoveSheet();return true}
+  if(!$('#nSheet').hidden){$('#nSheet').hidden=true;return true}
+  if(!$('#bkSheet').hidden){$('#bkSheet').hidden=true;return true}
+  if(!$('#sheet').hidden){if(!$('#loc-picker').hidden){closeLocationPicker();return true}closeSheet();return true}
+  if(!menuPanel.hidden){setMenu(false);return true}
+  if(!$('#q').hidden){closeSearch();return true}
+  return false;
+}
+(function(){var A=P('App');if(!A||!A.addListener)return;A.addListener('backButton',function(){if(!closeTopLayer()){try{A.exitApp()}catch(e){}}})})();
 nSync(false);
 openTour();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}

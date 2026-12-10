@@ -348,6 +348,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 .menu-panel .menu-sort-group button{padding:9px 13px;font-size:.86rem}.menu-panel .menu-sort-group button.chosen{background:#E7F4ED;color:#075B3E;font-weight:800}
 @media(prefers-color-scheme:dark){.med-delete-icon,.shelf-tools button.danger{background:#3E1815;border-color:#74403B;color:#FFAAA2}}
 .qclose{display:inline-flex;align-items:center;gap:6px;margin:8px 0 2px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:inherit;padding:7px 15px;font:inherit;font-size:.84rem;font-weight:700}.qclose[hidden]{display:none}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 6px}.sugg[hidden]{display:none}.sugg button{border:1px solid var(--line);border-radius:999px;background:var(--panel);color:inherit;padding:6px 12px;font:inherit;font-size:.84rem;font-weight:600}.sugg button small{opacity:.65;font-weight:400;margin-inline-start:6px;direction:ltr;unicode-bidi:isolate}.ty.unv{border-color:#E3B341;color:#8A6100;background:#FFF8E6}@media(prefers-color-scheme:dark){.ty.unv{border-color:#8A6B1E;color:#F2CC60;background:#3A2F10}}
 </style>
 </head>
 <body>
@@ -453,6 +454,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
   <form class="panel" id="form" role="dialog" aria-modal="true" aria-labelledby="ft" novalidate>
     <h2 id="ft">دارو جدید</h2>
     <div class="field"><label for="f-name">نام دارو</label><input id="f-name" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً استامینوفن ۵۰۰"></div>
+    <div class="sugg" id="sugg" hidden></div>
     <div class="field"><label for="f-type">نوع دارو</label><select id="f-type"></select></div>
     <div class="two">
       <div class="field"><label for="f-qty">تعداد</label><input id="f-qty" type="text" inputmode="numeric" value="1"></div>
@@ -473,7 +475,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
     <div class="field"><label for="f-note">یادداشت (اختیاری)</label><input id="f-note" type="text" maxlength="120" autocomplete="off" placeholder="مثلاً برای چه گرفتم، یا توصیه پزشک"></div>
     <p class="err" id="err" hidden></p>
     <div class="acts">
-      <button class="btn main" type="submit">ذخیره</button>
+      <button class="btn main" type="submit" id="saveBtn">ذخیره</button>
       <button class="btn" type="button" id="cancel">انصراف</button>
       <button class="btn del" type="button" id="del" hidden>حذف</button>
     </div>
@@ -639,7 +641,7 @@ function card(x){
   var it=x.it;
   return '<article class="med st-'+x.st+'" data-id="'+it.id+'">'+
     '<div class="top"><h3>'+esc(it.name)+'</h3><span class="stamp">'+STAMP[x.st]+'</span></div>'+
-    (it.type?'<span class="ty">'+esc(it.type)+'</span>':'')+
+    (it.type?'<span class="ty">'+esc(it.type)+'</span>':'')+(it.unverified?'<span class="ty unv" title="این اسم در فهرست داروها نبود">اسم تأییدنشده</span>':'')+
     '<div class="qty"><button class="step" type="button" data-act="dec" aria-label="کم کردن یکی">−</button><b>'+fa(it.qty)+'</b><button class="step" type="button" data-act="inc" aria-label="اضافه کردن یکی">+</button><span class="u">'+esc(it.unit)+(it.qty===0?' · تمام شده':'')+'</span></div>'+
     '<p class="exp">انقضا: '+x.label+(x.glabel?' <bdi dir="ltr" class="gl">'+x.glabel+'</bdi>':'')+' · <b>'+x.left+'</b></p>'+
     (it.qty<=LOW_QTY?'<p class="note"><b>موجودی کم:</b> فقط '+fa(it.qty)+' '+esc(it.unit)+' باقی مانده</p>':'')+
@@ -872,20 +874,71 @@ function openSheet(id){
   $('#f-loc').value=it?it.loc:'';
   renderLocationOptions();closeLocationPicker();
   $('#f-note').value=it?it.note:'';
-  $('#err').hidden=true;
+  $('#err').hidden=true;unkArmed=null;$('#saveBtn').textContent='ذخیره';$('#sugg').hidden=true;
   $('#del').hidden=!it;$('#del').textContent='حذف';clearTimeout(delArmed);
   $('#sheet').hidden=false;
   setTimeout(function(){$('#f-name').focus()},30);
 }
-function closeSheet(){$('#sheet').hidden=true;state.editing=null}
+function closeSheet(){$('#sheet').hidden=true;$('#sugg').hidden=true;unkArmed=null;state.editing=null}
 function toast(t,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||2200)}
+
+
+/* ===== Drug-name list: suggestions while typing, and a confirmation for names that are not in the list ===== */
+var DRUGS=[["استامینوفن","Acetaminophen","پاراستامول","Paracetamol","Panadol","پانادول","Tylenol"],["ایبوپروفن","Ibuprofen","Brufen","بروفن","Nurofen","نوروفن","ژلوفن","Gelofen"],["ناپروکسن","Naproxen","Naprosyn"],["دیکلوفناک","Diclofenac","Voltaren","ولتارن"],["پیروکسیکام","Piroxicam"],["ملوکسیکام","Meloxicam","Mobic"],["سلکوکسیب","Celecoxib","Celebrex","سلبرکس"],["ایندومتاسین","Indomethacin"],["کتورولاک","Ketorolac"],["کتوپروفن","Ketoprofen"],["مفنامیک اسید","Mefenamic acid","Ponstan","پونستان"],["آسپرین","Aspirin","Acetylsalicylic acid","ASA"],["ترامادول","Tramadol"],["سوماتریپتان","Sumatriptan"],["پنتوکسی‌فیلین","Pentoxifylline"],["هپارینوئید (هیرودوید)","Hirudoid","هیرودوید","هپارین ژل"],["قرص سرماخوردگی بزرگسالان","Adult cold tablets"],["کلداکت","Coldact"],["شربت سرماخوردگی کودکان","Children's cold syrup"],["شربت ضدسرفه","Cough syrup"],["دکسترومتورفان","Dextromethorphan","DXM"],["گایفنزین","Guaifenesin"],["برم‌هگزین","Bromhexine","Bisolvon","بیزولوان"],["آمبروکسول","Ambroxol","Mucosolvan"],["استیل‌سیستئین","Acetylcysteine","NAC","Fluimucil"],["سودوافدرین","Pseudoephedrine"],["قرص مکیدنی گلو","Throat lozenges"],["استرپسیلز","Strepsils"],["بنزیدامین (تانتوم ورده)","Benzydamine","Tantum Verde","تانتوم ورده"],["اسپری گلو","Throat spray"],["اسپری آب دریا (بینی)","Sea water nasal spray"],["قطره بینی","Nasal drops"],["اکسی‌متازولین","Oxymetazoline","Afrin"],["زایلومتازولین","Xylometazoline","Otrivin","اتروین"],["فلوتیکازون","Fluticasone","Flixonase"],["قرص جوشان سرماخوردگی","Effervescent cold tablets"],["ستیریزین","Cetirizine"],["لوراتادین","Loratadine","Claritin"],["دسلوراتادین","Desloratadine","Aerius"],["فکسوفنادین","Fexofenadine","Allegra"],["لووستیریزین","Levocetirizine"],["دیفن‌هیدرامین","Diphenhydramine","Benadryl"],["کلرفنیرامین","Chlorpheniramine","CPM"],["دکس‌کلرفنیرامین","Dexchlorpheniramine"],["هیدروکسی‌زین","Hydroxyzine","Atarax"],["پرومتازین","Promethazine","Phenergan"],["کتوتیفن","Ketotifen"],["مونته‌لوکاست","Montelukast","Singulair"],["آدرنالین (اپی‌پن)","Epinephrine","EpiPen","اپی‌نفرین"],["امپرازول","Omeprazole","Losec"],["پانتوپرازول","Pantoprazole"],["ازومپرازول","Esomeprazole","Nexium"],["لانسوپرازول","Lansoprazole"],["فاموتیدین","Famotidine"],["رانیتیدین","Ranitidine"],["شربت آنتی‌اسید","Antacid syrup"],["قرص آنتی‌اسید","Antacid tablets"],["گاویسکون","Gaviscon"],["مالوکس","Maalox"],["آلومینیوم هیدروکسید","Aluminum hydroxide"],["سوکرالفات","Sucralfate"],["دومپریدون","Domperidone","Motilium"],["متوکلوپرامید","Metoclopramide","Primperan"],["اندانسترون","Ondansetron","Zofran"],["دایمن‌هیدرینات","Dimenhydrinate","Dramamine"],["بوتیل‌اسکوپولامین","Hyoscine butylbromide","Buscopan","بوسکوپان"],["لوپرامید","Loperamide","Imodium"],["پودر ORS","ORS"],["سیمتیکون","Simethicone"],["قطره سیمتیکون (نفخ نوزاد)","Simethicone drops"],["لاکتولوز","Lactulose"],["ماکروگل","Macrogol","PEG"],["بیزاکودیل","Bisacodyl","Dulcolax"],["شیاف گلیسیرین","Glycerin suppository"],["سنا","Senna"],["سیلیوم (اسفرزه)","Psyllium"],["پروبیوتیک","Probiotic","لاکتوباسیلوس"],["اورسودئوکسی‌کولیک اسید","Ursodeoxycholic acid"],["پانکراتین","Pancreatin"],["مسالازین","Mesalazine"],["سیلیمارین","Silymarin"],["آموکسی‌سیلین","Amoxicillin"],["آموکسی‌سیلین کلاولانیک اسید (آگمنتین)","Amoxicillin-Clavulanate","Augmentin","آگمنتین"],["آزیترومایسین","Azithromycin","Zithromax"],["کلاریترومایسین","Clarithromycin"],["اریترومایسین","Erythromycin"],["سفالکسین","Cephalexin","Keflex"],["سفیکسیم","Cefixime"],["سفپودوکسیم","Cefpodoxime"],["سفوروکسیم","Cefuroxime"],["سفتریاکسون","Ceftriaxone"],["سیپروفلوکساسین","Ciprofloxacin","Cipro"],["لووفلوکساسین","Levofloxacin"],["کوتریموکسازول","Co-trimoxazole","Septrin"],["داکسی‌سایکلین","Doxycycline"],["تتراسایکلین","Tetracycline"],["مترونیدازول","Metronidazole","Flagyl","فلاژیل"],["تینیدازول","Tinidazole"],["کلیندامایسین","Clindamycin"],["پنی‌سیلین","Penicillin"],["نیتروفورانتوئین","Nitrofurantoin"],["فسفومایسین","Fosfomycin"],["جنتامایسین","Gentamicin"],["فلوکونازول","Fluconazole"],["نیستاتین","Nystatin"],["تربینافین","Terbinafine"],["آسیکلوویر","Acyclovir"],["ایورمکتین","Ivermectin"],["مبندازول","Mebendazole"],["آلبندازول","Albendazole"],["نیتازوکسانید","Nitazoxanide"],["هیدروکسی‌کلروکین","Hydroxychloroquine"],["آملودیپین","Amlodipine"],["نیفدیپین","Nifedipine"],["دیلتیازم","Diltiazem"],["وراپامیل","Verapamil"],["لوزارتان","Losartan"],["والزارتان","Valsartan"],["کاندسارتان","Candesartan"],["انالاپریل","Enalapril"],["کاپتوپریل","Captopril"],["لیزینوپریل","Lisinopril"],["رامیپریل","Ramipril"],["متوپرولول","Metoprolol"],["آتنولول","Atenolol"],["پروپرانولول","Propranolol"],["کارودیلول","Carvedilol"],["بیزوپرولول","Bisoprolol"],["نبیولول","Nebivolol"],["هیدروکلروتیازید","Hydrochlorothiazide","HCTZ"],["ایندپامید","Indapamide"],["فوروسماید","Furosemide","Lasix"],["اسپیرونولاکتون","Spironolactone"],["کلونیدین","Clonidine"],["هیدرالازین","Hydralazine"],["پرازوسین","Prazosin"],["نیتروگلیسیرین","Nitroglycerin","NTG"],["ایزوسورباید","Isosorbide"],["دیگوکسین","Digoxin"],["آمیودارون","Amiodarone"],["وارفارین","Warfarin"],["کلوپیدوگرل","Clopidogrel","Plavix"],["ریواروکسابان","Rivaroxaban","Xarelto"],["آپیکسابان","Apixaban"],["آتورواستاتین","Atorvastatin","Lipitor"],["روزواستاتین","Rosuvastatin"],["سیمواستاتین","Simvastatin"],["پراواستاتین","Pravastatin"],["جم‌فیبروزیل","Gemfibrozil"],["فنوفیبرات","Fenofibrate"],["ازتیمیب","Ezetimibe"],["متفورمین","Metformin","Glucophage"],["گلی‌بن‌کلامید","Glibenclamide","Daonil"],["گلیمپیراید","Glimepiride","Amaryl"],["گلیکلازید","Gliclazide"],["پیوگلیتازون","Pioglitazone"],["سیتاگلیپتین","Sitagliptin","Januvia"],["انسولین","Insulin","NPH","رگولار","Regular"],["لووتیروکسین","Levothyroxine","Eltroxin"],["متی‌مازول","Methimazole"],["پردنیزولون","Prednisolone"],["پردنیزون","Prednisone"],["دگزامتازون","Dexamethasone"],["هیدروکورتیزون","Hydrocortisone"],["بتامتازون","Betamethasone"],["پروژسترون","Progesterone"],["قرص ضدبارداری","Oral contraceptive"],["دیازپام","Diazepam","Valium"],["آلپرازولام","Alprazolam","Xanax"],["کلونازپام","Clonazepam","Rivotril"],["لورازپام","Lorazepam"],["زولپیدم","Zolpidem"],["ملاتونین","Melatonin"],["سرترالین","Sertraline"],["فلوکستین","Fluoxetine"],["سیتالوپرام","Citalopram"],["اس‌سیتالوپرام","Escitalopram"],["آمی‌تریپتیلین","Amitriptyline"],["نورتریپتیلین","Nortriptyline"],["دولوکستین","Duloxetine"],["ونلافاکسین","Venlafaxine"],["بوسپیرون","Buspirone"],["گاباپنتین","Gabapentin"],["پره‌گابالین","Pregabalin","Lyrica","لیریکا"],["کاربامازپین","Carbamazepine"],["والپروات","Valproate"],["لاموتریژین","Lamotrigine"],["فنی‌توئین","Phenytoin"],["ریسپریدون","Risperidone"],["اولانزاپین","Olanzapine"],["کوئتیاپین","Quetiapine"],["هالوپریدول","Haloperidol"],["باکلوفن","Baclofen"],["تیزانیدین","Tizanidine"],["متوکاربامول","Methocarbamol"],["سیکلوبنزاپرین","Cyclobenzaprine"],["سینارزین","Cinnarizine"],["بتاهیستین","Betahistine","Serc"],["سالبوتامول","Salbutamol","Ventolin","ونتولین"],["بکلومتازون","Beclomethasone"],["بودزوناید","Budesonide"],["سالمترول فلوتیکازون (سرتاید)","Seretide","سرتاید"],["ایپراتروپیوم","Ipratropium","Atrovent"],["تئوفیلین","Theophylline"],["آمینوفیلین","Aminophylline"],["ویتامین C","Vitamin C","Ascorbic acid"],["قرص جوشان ویتامین C","Vitamin C effervescent"],["ویتامین D","Vitamin D","D3","Cholecalciferol"],["قطره ویتامین D","Vitamin D drops"],["قطره آ+د (کودکان)","A+D drops"],["ویتامین B12","Vitamin B12","Cyanocobalamin"],["ویتامین B کمپلکس","Vitamin B complex"],["نوروبیون","Neurobion"],["ویتامین B1","Vitamin B1","Thiamine"],["ویتامین B6","Vitamin B6","Pyridoxine"],["ویتامین E","Vitamin E"],["ویتامین A","Vitamin A"],["ویتامین K","Vitamin K"],["اسید فولیک","Folic acid"],["آهن","Iron","Ferrous sulfate","فروس سولفات"],["قطره آهن کودکان","Iron drops"],["کلسیم","Calcium"],["کلسیم دی","Calcium D"],["منیزیم","Magnesium"],["روی (زینک)","Zinc"],["مولتی‌ویتامین","Multivitamin"],["مولتی‌ویتامین کودکان","Children's multivitamin"],["امگا ۳ (روغن ماهی)","Omega-3","Fish oil"],["پتاسیم","Potassium"],["بیوتین","Biotin"],["کوآنزیم کیوتن","CoQ10"],["گلوکزآمین","Glucosamine"],["آلندرونات","Alendronate"],["اشک مصنوعی (قطره چشم)","Artificial tears"],["قطره چشم آنتی‌بیوتیک","Antibiotic eye drops"],["کلرامفنیکل چشمی","Chloramphenicol eye"],["پماد چشمی تتراسایکلین","Tetracycline eye ointment"],["قطره چشم ضدحساسیت","Anti-allergy eye drops"],["قطره گوش","Ear drops"],["سرم شست‌وشوی چشم","Eye wash"],["بتادین","Betadine","Povidone-iodine"],["هیدروکورتیزون پماد","Hydrocortisone ointment"],["بتامتازون کرم","Betamethasone cream"],["کلوتریمازول کرم","Clotrimazole cream"],["میکونازول کرم","Miconazole cream"],["کتوکونازول","Ketoconazole"],["فوسیدیک اسید","Fusidic acid","Fucidin","فوسیدین"],["موپیروسین","Mupirocin","Bactroban"],["سیلور سولفادیازین","Silver sulfadiazine"],["پماد سوختگی","Burn ointment"],["پماد زینک","Zinc oxide ointment"],["وازلین","Vaseline"],["کالامین","Calamine lotion"],["پرمترین","Permethrin"],["کرم مرطوب‌کننده","Moisturizer"],["ضدآفتاب","Sunscreen"],["کلیندامایسین ژل","Clindamycin gel"],["بنزوئیل پراکسید","Benzoyl peroxide"],["آداپالن","Adapalene"],["ایزوترتینوین","Isotretinoin"],["دیکلوفناک ژل","Diclofenac gel"],["پماد مسکن موضعی","Topical pain relief"],["دهان‌شویه","Mouthwash"],["کلرهگزیدین","Chlorhexidine"],["ژل لثه","Gum gel"],["تامسولوسین","Tamsulosin"],["فیناستراید","Finasteride"],["آلوپورینول","Allopurinol"],["کلشی‌سین","Colchicine"],["متوترکسات","Methotrexate"],["گاز استریل","Sterile gauze"],["باند","Bandage"],["باند کشی","Elastic bandage"],["چسب زخم","Band-aid"],["چسب لوکوپلاست","Leukoplast"],["پانسمان","Dressing"],["پنبه","Cotton"],["الکل طبی","Rubbing alcohol"],["پد الکلی","Alcohol pad"],["آب اکسیژنه","Hydrogen peroxide"],["سرم نمکی","Saline"],["محلول ضدعفونی دست","Hand sanitizer"],["دستکش یک‌بارمصرف","Disposable gloves"],["ماسک","Mask"],["سرنگ","Syringe"],["دماسنج","Thermometer"],["فشارسنج","Blood pressure monitor"],["قندسنج (گلوکومتر)","Glucometer"],["نوار قندسنج","Glucose test strips"],["اکسیژن‌سنج","Pulse oximeter"],["قیچی طبی","Medical scissors"],["پنس","Tweezers"],["کیسه آب گرم","Hot water bag"],["کمپرس سرد","Cold pack"]];
+function dn(s){return norm(String(s)).toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[أإآ]/g,'ا').replace(/[‌‏‎ً-ٰٟ\s\-_()+.\/,]/g,'')}
+var DRUG_IDX=DRUGS.map(function(r){return{name:r[0],en:r[1],keys:r.map(dn).filter(Boolean)}});
+function drugBase(text){return dn(norm(text).replace(/\d.*$/,''))}
+function drugSuggest(text){
+  var b=drugBase(text);if(b.length<2)return[];
+  var a=[],c=[];
+  DRUG_IDX.forEach(function(d){
+    var starts=d.keys.some(function(k){return k.indexOf(b)===0});
+    if(starts){a.push(d);return}
+    if(b.length>=3&&d.keys.some(function(k){return k.indexOf(b)>0}))c.push(d);
+  });
+  return a.concat(c).slice(0,6);
+}
+function drugKnown(text){
+  var b=drugBase(text);if(!b)return false;
+  return DRUG_IDX.some(function(d){return d.keys.some(function(k){
+    if(b===k)return true;
+    if(k.length>=3&&b.indexOf(k)===0)return true;
+    if(k.length>=5&&b.indexOf(k)>-1)return true;
+    return false})});
+}
+function strengthPart(text){var m=norm(text).match(/\s*\d.*$/);return m?m[0].replace(/^\s*/,' '):''}
+function renderSugg(){
+  var box=$('#sugg'),v=$('#f-name').value,list=drugSuggest(v);
+  if(!list.length||drugKnown(v)&&list.length===1&&dn(list[0].name)===drugBase(v)){box.hidden=true;box.innerHTML='';return}
+  box.innerHTML=list.map(function(d,i){return '<button type="button" data-sug="'+i+'">'+esc(d.name)+'<small>'+esc(d.en)+'</small></button>'}).join('');
+  box._list=list;box.hidden=false;
+}
+$('#f-name').addEventListener('input',function(){unkArmed=null;resetSaveBtn();renderSugg()});
+$('#f-name').addEventListener('focus',renderSugg);
+$('#f-name').addEventListener('blur',function(){setTimeout(function(){$('#sugg').hidden=true},180)});
+$('#sugg').addEventListener('click',function(e){
+  var b=e.target.closest('[data-sug]');if(!b)return;
+  var d=$('#sugg')._list[+b.dataset.sug];if(!d)return;
+  $('#f-name').value=d.name+strengthPart($('#f-name').value);
+  $('#sugg').hidden=true;unkArmed=null;resetSaveBtn();$('#f-name').focus();
+});
+var unkArmed=null;
+function resetSaveBtn(){$('#saveBtn').textContent='ذخیره';$('#err').hidden=true}
 
 $('#form').addEventListener('submit',function(e){
   e.preventDefault();
   var name=$('#f-name').value.trim(),qn=parseInt(norm($('#f-qty').value),10);
   if(!name){var er=$('#err');er.textContent='نام دارو را بنویس.';er.hidden=false;$('#f-name').focus();return}
+  var orig=state.editing?state.items.filter(function(i){return i.id===state.editing})[0]:null;
+  var sameOrig=!!(orig&&orig.name===name);
+  var known=sameOrig?!orig.unverified:drugKnown(name);
+  if(!known&&!sameOrig&&unkArmed!==name){
+    unkArmed=name;
+    var er2=$('#err');er2.textContent='«'+name+'» در فهرست داروها نیست. اگر اسم را درست نوشته‌ای، دوباره ذخیره را بزن؛ در غیر این صورت اسم را اصلاح کن یا از پیشنهادها انتخاب کن.';er2.hidden=false;
+    $('#saveBtn').textContent='بله، با همین اسم ذخیره شود';return
+  }
   var rx=readExp();
-  var rec={name:name,qty:isNaN(qn)?1:Math.max(0,Math.min(9999,qn)),unit:$('#f-unit').value,type:$('#f-type').value,
+  var rec={unverified:!known,name:name,qty:isNaN(qn)?1:Math.max(0,Math.min(9999,qn)),unit:$('#f-unit').value,type:$('#f-type').value,
     exp:rx.exp,gsrc:rx.gsrc,loc:$('#f-loc').value.trim(),note:$('#f-note').value.trim()};
   if(state.editing){
     state.items=state.items.map(function(i){if(i.id!==state.editing)return i;rec.id=i.id;return rec});
@@ -971,7 +1024,7 @@ function restoreFromText(raw){
       if(!(y>1300&&y<1600&&m>=1&&m<=12&&dd>=0&&dd<=31))return;
       var id=(typeof r.id==='string'&&r.id.length<40)?r.id:'r'+Math.random().toString(36).slice(2,8);
       map[id]={id:id,name:r.name.slice(0,80),qty:Math.max(0,Math.min(9999,+r.qty||0)),unit:String(r.unit||'عدد').slice(0,20),type:String(r.type||'').slice(0,30),
-        exp:{y:y,m:m,d:Math.min(dd,mlen(y,m))},gsrc:(r.gsrc&&+r.gsrc.y>1900&&+r.gsrc.y<2300&&+r.gsrc.m>=1&&+r.gsrc.m<=12)?{y:+r.gsrc.y,m:+r.gsrc.m,d:Math.max(0,Math.min(31,+r.gsrc.d||0))}:null,loc:String(r.loc||'').slice(0,40),note:String(r.note||'').slice(0,120)};
+        exp:{y:y,m:m,d:Math.min(dd,mlen(y,m))},gsrc:(r.gsrc&&+r.gsrc.y>1900&&+r.gsrc.y<2300&&+r.gsrc.m>=1&&+r.gsrc.m<=12)?{y:+r.gsrc.y,m:+r.gsrc.m,d:Math.max(0,Math.min(31,+r.gsrc.d||0))}:null,loc:String(r.loc||'').slice(0,40),note:String(r.note||'').slice(0,120),unverified:!!r.unverified};
       n++;
     });
     if(!n)throw 0;

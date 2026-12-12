@@ -358,6 +358,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
   <div class="menu-wrap">
     <button class="cross-menu" id="menuToggle" type="button" aria-expanded="false" aria-label="باز کردن منو"><span></span><span></span></button>
     <nav class="menu-panel" id="menuPanel" hidden aria-label="منوی اصلی">
+      <button type="button" data-menu="rem">⏰ یادآور مصرف دارو</button>
       <button type="button" data-menu="add">＋ افزودن دارو</button>
       <button type="button" data-menu="search">⌕ جستجوی دارو</button>
       <div class="menu-sort-group" id="menuSortGroup" hidden><div class="menu-sort-title">مرتب‌سازی قفسهٔ جاری</div><button type="button" data-menu-sort="expiry" id="menuSortExpiry">بر اساس تاریخ انقضا</button><button type="button" data-menu-sort="name" id="menuSortName">بر اساس نام دارو</button></div>
@@ -372,6 +373,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 </div></header>
 
 <main class="in">
+  <section class="rem-card" id="remCard" hidden aria-live="polite"></section>
   <div class="tools">
     <input class="search" id="q" hidden type="search" placeholder="جستجوی دارو، نوع، قفسه یا یادداشت…" autocomplete="off" aria-label="جستجو">
     <button class="qclose" id="qClose" type="button" hidden>✕ بستن جستجو</button>
@@ -480,6 +482,134 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
       <button class="btn del" type="button" id="del" hidden>حذف</button>
     </div>
   </form>
+</div>
+
+<style>
+.rem-card{margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-right:4px solid var(--pharm);border-radius:14px;background:var(--panel);display:grid;gap:9px}
+.rem-card[hidden]{display:none!important}
+.rem-card p{margin:0;font-size:.9rem;color:var(--muted)}
+.rc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rc-top b{font-size:1rem}
+.rc-top small{color:var(--muted);font-size:.8rem}
+.rc-now{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 12px}
+.rc-now div{display:grid;line-height:1.5}
+.rc-now span{font-size:.82rem}
+.rc-miss{color:var(--bad)!important}
+.rc-end{color:var(--warn)!important;font-weight:700}
+.rc-acts{display:flex;gap:8px;flex-wrap:wrap}
+.rc-btn,.rc-take,.rem-row button.take,.rem-mini{border:0;border-radius:10px;background:var(--pharm);color:var(--pharm-ink);padding:8px 14px;font-weight:700;font-size:.88rem}
+.rc-ghost{border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:7px 14px;font-weight:600;font-size:.88rem}
+.rem-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.rem-gear{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;width:40px;height:40px;font-size:1.1rem}
+.rem-sec{margin:6px 0 2px;font-size:.88rem;font-weight:700;color:var(--muted)}
+.rem-row{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--bg)}
+.rem-row>div:first-child{display:grid;line-height:1.5;min-width:0;flex:1}
+.rem-row small{color:var(--muted);font-size:.8rem}
+.rem-row.st-due{border-color:var(--warn);background:var(--warn-bg)}
+.rem-row.st-taken small{color:var(--ok)}
+.rem-row.st-missed small{color:var(--bad)}
+.rem-row.off{opacity:.55}
+.rem-row .rbtns{display:flex;gap:6px;flex-wrap:nowrap;flex:none}
+.rem-row .rbtns button{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:5px 10px;font-size:.82rem;font-weight:600}
+.rem-row button.take{padding:7px 12px}
+.rem-link{border:0;background:none;color:var(--pharm);font-weight:700;font-size:.82rem;padding:0;text-decoration:underline}
+.rem-ask{border:1px solid #E8C77A;border-right:4px solid #C58A20;border-radius:12px;background:var(--warn-bg);color:var(--warn);padding:10px 12px;display:grid;gap:8px;font-size:.9rem}
+.rem-note{margin:0;padding:9px 12px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:.84rem}
+.rf-times{display:grid;gap:8px}
+.rf-t{display:flex;gap:8px;align-items:center}
+.rf-t input{flex:1}
+.rf-t button{border:1.5px solid var(--line);background:var(--bg);color:var(--bad);border-radius:9px;width:40px;height:40px}
+.rf-prev{margin:0;font-size:.88rem;color:var(--pharm);font-weight:700}
+.rf-warn{border:1px solid #E8C77A;border-right:4px solid #C58A20;border-radius:12px;background:var(--warn-bg);color:var(--warn);padding:10px 12px;display:grid;gap:8px;font-size:.9rem}
+.rf-warn p{margin:0}
+#remForm .seg button{flex:1;padding:7px 6px}
+.set-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rem-guide{margin:0;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:.84rem;color:var(--muted);line-height:1.9}
+</style>
+<div class="sheet" id="remSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="remT">
+    <div class="rem-head"><h2 id="remT">یادآور مصرف دارو</h2><button class="rem-gear" id="remGear" type="button" aria-label="تنظیمات یادآور">⚙</button></div>
+    <div id="remBody"></div>
+    <div class="acts"><button class="btn main" type="button" id="remNew">＋ یادآور جدید</button><button class="btn" type="button" id="remClose">بستن</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="remForm" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="rft">
+    <h2 id="rft">یادآور جدید</h2>
+    <p class="hint">ساعت‌ها را دقیقاً طبق دستور پزشک یا برگهٔ دارو وارد کن. اپ خودش ساعتی پیشنهاد نمی‌دهد و جایگزین دستور پزشک نیست.</p>
+    <div class="field"><label for="rf-name">نام دارو</label><input id="rf-name" type="text" maxlength="80" list="rf-dl" autocomplete="off" placeholder="مثلاً قرص فشار"><datalist id="rf-dl"></datalist></div>
+    <div class="field"><span class="lbl">نحوهٔ یادآوری</span>
+      <div class="seg" role="group" aria-label="نحوهٔ یادآوری">
+        <button type="button" data-rfmode="fixed" aria-pressed="true">ساعت مشخص</button>
+        <button type="button" data-rfmode="interval" aria-pressed="false">هر چند ساعت</button>
+        <button type="button" data-rfmode="meal" aria-pressed="false">نسبت به وعده</button>
+      </div>
+    </div>
+    <div id="rf-p-fixed" class="field">
+      <span class="lbl">ساعت‌های مصرف (اگر پزشک گفته «روزی یک‌بار»، یک ساعت مناسب خودت بگذار)</span>
+      <div class="rf-times" id="rf-times"></div>
+      <div><button class="rc-ghost" type="button" id="rf-addt">＋ افزودن ساعت</button></div>
+    </div>
+    <div id="rf-p-interval" class="field" hidden>
+      <span class="lbl">هر چند ساعت یک‌بار؟</span>
+      <div class="chips" id="rf-every" role="group" aria-label="فاصلهٔ ساعتی"></div>
+      <label for="rf-first" class="lbl">ساعت اولین مصرف در روز</label>
+      <input id="rf-first" type="time" value="08:00">
+    </div>
+    <div id="rf-p-meal" class="field" hidden>
+      <span class="lbl">چه موقع‌هایی؟ (ساعت وعده‌ها را در تنظیمات یادآور عوض کن)</span>
+      <div class="chips" id="rf-meals" role="group" aria-label="وعده‌ها"></div>
+    </div>
+    <div class="field"><span class="lbl">چه روزهایی؟</span>
+      <div class="seg" role="group" aria-label="چه روزهایی">
+        <button type="button" data-rfrep="daily" aria-pressed="true">هر روز</button>
+        <button type="button" data-rfrep="weekdays" aria-pressed="false">روزهای هفته</button>
+        <button type="button" data-rfrep="every" aria-pressed="false">هر چند روز</button>
+      </div>
+      <div class="chips" id="rf-wd" hidden role="group" aria-label="روزهای هفته"></div>
+      <div id="rf-ev-box" class="field" hidden>
+        <label for="rf-ev" class="lbl">هر چند روز یک‌بار؟</label>
+        <input id="rf-ev" type="number" inputmode="numeric" min="2" max="60" value="2">
+        <span class="lbl">اولین نوبت از کی؟</span>
+        <div class="chips" id="rf-off" role="group" aria-label="شروع"></div>
+      </div>
+    </div>
+    <p class="rf-prev" id="rf-prev"></p>
+    <div class="field"><label for="rf-days">مدت مصرف به روز (اختیاری، خالی = بدون پایان)</label><input id="rf-days" type="number" inputmode="numeric" min="1" max="3650" placeholder="مثلاً ۷"></div>
+    <div class="rf-warn" id="rf-warn" hidden>
+      <p id="rf-warn-t"></p>
+      <div class="acts"><button class="btn main" type="button" id="rf-keep">نگه‌دار</button><button class="btn" type="button" id="rf-manual">ساعت‌ها را خودم می‌گذارم</button></div>
+    </div>
+    <p class="err" id="rf-err" hidden></p>
+    <div class="acts">
+      <button class="btn main" type="button" id="rf-save">ذخیره</button>
+      <button class="btn" type="button" id="rf-cancel">انصراف</button>
+      <button class="btn del" type="button" id="rf-del" hidden>حذف</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="remSet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="rst">
+    <h2 id="rst">تنظیمات یادآور</h2>
+    <span class="lbl">ساعت وعده‌ها (برای یادآورهای «نسبت به وعده»)</span>
+    <div class="set-grid">
+      <div class="field"><label for="rs-b">صبحانه</label><input id="rs-b" type="time" value="07:00"></div>
+      <div class="field"><label for="rs-l">ناهار</label><input id="rs-l" type="time" value="13:00"></div>
+      <div class="field"><label for="rs-d">شام</label><input id="rs-d" type="time" value="20:00"></div>
+      <div class="field"><label for="rs-s">رفتن به خواب</label><input id="rs-s" type="time" value="23:00"></div>
+      <div class="field"><label for="rs-w">بیدار شدن</label><input id="rs-w" type="time" value="06:00"></div>
+    </div>
+    <span class="lbl">اگر نخوردی، چند بار و با چه فاصله‌ای دوباره یادآوری کند؟</span>
+    <div class="set-grid">
+      <div class="field"><label for="rs-n">تعداد تکرار</label><select id="rs-n"><option value="0">بدون تکرار</option><option value="1">۱ بار</option><option value="2">۲ بار</option><option value="3">۳ بار</option></select></div>
+      <div class="field"><label for="rs-g">فاصله</label><select id="rs-g"><option value="5">۵ دقیقه</option><option value="10">۱۰ دقیقه</option><option value="15">۱۵ دقیقه</option><option value="20">۲۰ دقیقه</option></select></div>
+    </div>
+    <p class="rem-guide"><b>برای اینکه یادآورها سر وقت بیایند:</b><br>در بعضی گوشی‌ها (شیائومی، سامسونگ، هوآوی و...) سیستم اپ‌های بسته را متوقف می‌کند. در تنظیمات گوشی برو به برنامه‌ها ← داروچین ← باتری و گزینهٔ «بدون محدودیت» را انتخاب کن. اگر «شروع خودکار» دارد، روشنش کن.<br><b>تغییر صدا:</b> روی یکی از اعلان‌های یادآور انگشتت را نگه دار، «تنظیمات» را بزن و صدای دلخواهت را انتخاب کن. بلندی صدا هم با ولوم «اعلان‌ها» یا «زنگ» گوشی تنظیم می‌شود.</p>
+    <div class="acts"><button class="btn" type="button" id="remExact">بررسی مجوز آلارم دقیق</button><button class="btn" type="button" id="remTest">اعلان آزمایشی (۵ ثانیه)</button></div>
+    <div class="acts"><button class="btn main" type="button" id="rs-save">ذخیره</button><button class="btn" type="button" id="rs-close">بستن</button></div>
+  </div>
 </div>
 
 <script>
@@ -646,7 +776,7 @@ function card(x){
     '<p class="exp">انقضا: '+x.label+(x.glabel?' <bdi dir="ltr" class="gl">'+x.glabel+'</bdi>':'')+' · <b>'+x.left+'</b></p>'+
     (it.qty<=LOW_QTY?'<p class="note"><b>موجودی کم:</b> فقط '+fa(it.qty)+' '+esc(it.unit)+' باقی مانده</p>':'')+
     (it.note?'<p class="note">'+esc(it.note)+'</p>':'')+
-    '<div class="links"><button class="edit" type="button" data-act="edit">ویرایش</button><button class="med-delete-icon" type="button" data-act="delete" aria-label="حذف '+esc(it.name)+'" title="حذف دارو">🗑</button><a class="glink" href="'+gurl(it.name+(it.type?' '+it.type:''))+'" target="_blank" rel="noopener noreferrer">کاربرد و دوز در گوگل</a></div></article>'
+    '<div class="links"><button class="edit" type="button" data-act="edit">ویرایش</button><button class="edit" type="button" data-act="rem" aria-label="یادآور مصرف '+esc(it.name)+'">🔔 یادآور'+remBadge(it)+'</button><button class="med-delete-icon" type="button" data-act="delete" aria-label="حذف '+esc(it.name)+'" title="حذف دارو">🗑</button><a class="glink" href="'+gurl(it.name+(it.type?' '+it.type:''))+'" target="_blank" rel="noopener noreferrer">کاربرد و دوز در گوگل</a></div></article>'
 }
 
 /* sheet */
@@ -980,6 +1110,7 @@ $('#list').addEventListener('click',function(e){
   var b=e.target.closest('[data-act]');if(!b)return;
   var id=b.closest('.med').dataset.id,act=b.dataset.act;
   if(act==='edit'){openSheet(id);return}
+  if(act==='rem'){openRemForm(0,id);return}
   if(act==='delete'){var target=state.items.filter(function(i){return i.id===id})[0];if(!target)return;if(!window.confirm('داروی «'+target.name+'» حذف شود؟'))return;state.items=state.items.filter(function(i){return i.id!==id});save();render();toast('دارو حذف شد');return}
   state.items.forEach(function(i){if(i.id===id){i.qty=Math.max(0,i.qty+(act==='inc'?1:-1));i.sample=false}});
   save();render();
@@ -1008,7 +1139,7 @@ $('#bkSheet').addEventListener('click',function(e){if(e.target.id==='bkSheet')$(
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#bkSheet').hidden)$('#bkSheet').hidden=true});
 $('#bkCopy').onclick=function(){
 
-  var txt=JSON.stringify({app:'daroo-khaneh',v:1,items:state.items.filter(function(i){return !i.sample})});
+  var txt=JSON.stringify({app:'daroo-khaneh',v:1,rem:REM,items:state.items.filter(function(i){return !i.sample})});
   try{navigator.clipboard.writeText(txt).then(function(){try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){};$('#backupReminder').hidden=true;toast('پشتیبان کپی شد')},function(){bkFallback(txt)})}catch(e){bkFallback(txt)}
 };
 function restoreFromText(raw){
@@ -1030,7 +1161,7 @@ function restoreFromText(raw){
     if(!n)throw 0;
     state.items=Object.keys(map).map(function(k){return map[k]});
     // Legacy d.codes data is ignored: this version uses the built-in TYPES list.
-    save();render();$('#bkSheet').hidden=true;toast(fa(n)+' دارو بازیابی شد');
+    save();render();try{if(d.rem)remRestore(d.rem)}catch(e2){}$('#bkSheet').hidden=true;toast(fa(n)+' دارو بازیابی شد');
   }catch(e){er.textContent='فایل یا متن پشتیبان معتبر نیست.';er.hidden=false}
 }
 
@@ -1058,7 +1189,7 @@ function fileFail(e){
 }
 $('#bkFile').onclick=function(){
   $('#bkErr').hidden=true;toast('در حال ساخت فایل…',1500);
-  var txt=JSON.stringify({app:'daroo-khaneh',v:1,saved:fileStamp(),items:state.items.filter(function(i){return !i.sample})});
+  var txt=JSON.stringify({app:'daroo-khaneh',v:1,saved:fileStamp(),rem:REM,items:state.items.filter(function(i){return !i.sample})});
   sendFile('daroochin-backup-'+fileStamp()+'.json',txt,'application/json','پشتیبان داروچین').then(function(){
     try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){}
     $('#backupReminder').hidden=true;toast('فایل پشتیبان آماده شد');
@@ -1073,13 +1204,15 @@ var ti=0;
 var ART={
   cross:'',
   two:'',
+  bell:'<svg class="tour-art" viewBox="0 0 64 64" fill="none" stroke="#4DF0A8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 8c-9 0-15 7-15 16v10l-5 8h40l-5-8V24c0-9-6-16-15-16z"/><path d="M26 50a6 6 0 0 0 12 0"/></svg>',
   shield:'<svg class="tour-art" viewBox="0 0 64 64" fill="none" stroke="#FF4545" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M32 6l20 8v16c0 14-9 24-20 28C21 54 12 44 12 30V14z"/><path d="M23 32l7 7 12-14"/></svg>'
 };
 var TOUR=[
   {logo:true},
   {a:'cross',t:'داروهای خانه، همیشه منظم',p:'داروچین کمک می‌کند داروهای خانه را در قفسه‌های جداگانه مرتب کنی، موجودی را ببینی و تاریخ انقضا را زیر نظر داشته باشی.'},
   {a:'two',t:'داروهای خانه، نه داروخانه',p:'برای هر محل نگهداری یک قفسه داشته باش. داروها را دستی ثبت کن و با باز کردن هر قفسه، فهرست آن را مرور کن. نمونه‌های اولیه فقط برای نمایش‌اند.'},
-  {a:'shield',t:'یک هشدار مهم',p:'این اپ فقط برای نظم‌دهی داروهای خانه است و توصیه پزشکی، تشخیص یا تجویز نمی‌دهد. تاریخ‌ها و نام داروهای نمایشی صرفاً نمونه‌اند؛ پیش از استفاده، اطلاعات واقعی را از روی بسته‌بندی وارد کن و درباره مصرف دارو با پزشک یا داروساز مشورت کن.',legal:true}
+  {a:'bell',t:'یادآور مصرف دارو',p:'ساعت مصرف هر دارو را طبق دستور پزشک ثبت کن تا سر وقت اعلان بیاید، حتی وقتی اپ بسته است. اگر نخوردی، چند بار دوباره یادآوری می‌کند و با دکمهٔ «خوردم» ثبت می‌شود. برای دقت بیشتر، راهنمای باتری را در تنظیمات یادآور ببین.'},
+  {a:'shield',t:'یک هشدار مهم',p:'این اپ فقط برای نظم‌دهی داروهای خانه است و توصیه پزشکی، تشخیص یا تجویز نمی‌دهد. تاریخ‌ها و نام داروهای نمایشی صرفاً نمونه‌اند؛ پیش از استفاده، اطلاعات واقعی را از روی بسته‌بندی وارد کن و درباره مصرف دارو با پزشک یا داروساز مشورت کن. یادآور مصرف هم فقط ساعت‌هایی را یادآوری می‌کند که خودت از روی دستور پزشک وارد کرده‌ای و جایگزین دستور پزشک نیست.',legal:true}
 ];
 function showSlide(i){
   ti=i;var x=TOUR[i],last=i===TOUR.length-1;
@@ -1120,8 +1253,411 @@ var menuToggle=$('#menuToggle'),menuPanel=$('#menuPanel');
 function refreshMenuSort(){var group=$('#menuSortGroup'),valid=!!activeSortShelf&&!!openCabinets[activeSortShelf];group.hidden=!valid;if(!valid)return;var mode=state.sortMode[activeSortShelf]||'expiry';$('#menuSortExpiry').classList.toggle('chosen',mode==='expiry');$('#menuSortName').classList.toggle('chosen',mode==='name');$('#menuSortExpiry').textContent=(mode==='expiry'?'✓ ':'')+'بر اساس تاریخ انقضا';$('#menuSortName').textContent=(mode==='name'?'✓ ':'')+'بر اساس نام دارو'}
 function setMenu(open){if(open)refreshMenuSort();menuPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'بستن منو':'باز کردن منو')}
 menuToggle.onclick=function(){setMenu(menuPanel.hidden)};
-menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#qClose').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='notif')nOpen();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
+menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#qClose').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='notif')nOpen();if(action==='rem')openRem();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
 document.addEventListener('click',function(e){if(!e.target.closest('.menu-wrap'))setMenu(false)});
+
+/* ===== Dose reminders (یادآور مصرف دارو) ===== */
+var RKEY='daroochin-rem',RID_MIN=100000;
+var MEAL_OPTS=[['f','ناشتا (نیم‌ساعت قبل صبحانه)','b',-30],['b0','همراه صبحانه','b',0],['b1','بعد از صبحانه','b',30],['l-','قبل از ناهار','l',-30],['l0','همراه ناهار','l',0],['l1','بعد از ناهار','l',30],['d-','قبل از شام','d',-30],['d0','همراه شام','d',0],['d1','بعد از شام','d',30],['s','قبل از خواب','s',0]];
+var EVERY_OPTS=[3,4,6,8,12];
+var WD_ORDER=[6,0,1,2,3,4,5],WD_NAME={6:'شنبه',0:'یکشنبه',1:'دوشنبه',2:'سه‌شنبه',3:'چهارشنبه',4:'پنجشنبه',5:'جمعه'},OFF_NAME=['امروز','فردا','پس‌فردا'];
+var remBusy=false,remAgain=false,remTimer=null,rf=null;
+
+function pad2(n){return (n<10?'0':'')+n}
+function dayStr(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+function dparse(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2],12,0,0)}
+function addDays(s,n){var d=dparse(s);d.setDate(d.getDate()+n);return dayStr(d)}
+function daysBetween(a,b){return Math.round((dparse(b)-dparse(a))/86400000)}
+function dayIdx(s){var p=s.split('-');return Math.floor(Date.UTC(+p[0],+p[1]-1,+p[2])/86400000)}
+function tmin(t){return (+t.slice(0,2))*60+(+t.slice(3,5))}
+function mt(m){m=((m%1440)+1440)%1440;return pad2(Math.floor(m/60))+':'+pad2(m%60)}
+function toAt(dd,t){var p=dd.split('-');return new Date(+p[0],+p[1]-1,+p[2],+t.slice(0,2),+t.slice(3,5),0,0)}
+function okT(s){return typeof s==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s)}
+function okD(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)}
+
+function remDefault(){return{v:1,meals:{b:'07:00',l:'13:00',d:'20:00'},sleep:{from:'23:00',to:'06:00'},rep:{n:3,gap:10},list:[],log:[],bat:0}}
+function remClean(o){
+  var d=remDefault();if(!o||typeof o!=='object')return d;
+  if(o.meals)['b','l','d'].forEach(function(k){if(okT(o.meals[k]))d.meals[k]=o.meals[k]});
+  if(o.sleep){if(okT(o.sleep.from))d.sleep.from=o.sleep.from;if(okT(o.sleep.to))d.sleep.to=o.sleep.to}
+  if(o.rep){var n=parseInt(o.rep.n,10),g=parseInt(o.rep.gap,10);if(n>=0&&n<=3)d.rep.n=n;if([5,10,15,20].indexOf(g)>=0)d.rep.gap=g}
+  d.bat=o.bat?1:0;
+  var seen={};
+  (Array.isArray(o.list)?o.list:[]).forEach(function(r){
+    if(!r||typeof r.name!=='string')return;
+    var id=parseInt(r.id,10);if(!(id>0&&id<900)||seen[id])return;
+    var m=(r.mode==='interval'||r.mode==='meal')?r.mode:'fixed';
+    var c={id:id,name:r.name.slice(0,80),itemId:typeof r.itemId==='string'?r.itemId.slice(0,40):'',mode:m,times:[],every:8,first:'08:00',meals:[],start:okD(r.start)?r.start:dayStr(new Date()),days:null,on:r.on!==false,asked:!!r.asked,created:parseInt(r.created,10)||0,rep:'daily',wd:[],ev:2};
+    if(r.rep==='weekdays'||r.rep==='every')c.rep=r.rep;
+    if(Array.isArray(r.wd))c.wd=r.wd.map(function(x){return parseInt(x,10)}).filter(function(x,i,a){return x>=0&&x<=6&&a.indexOf(x)===i}).sort();
+    var evd=parseInt(r.ev,10);if(evd>=2&&evd<=60)c.ev=evd;
+    if(c.rep==='weekdays'&&!c.wd.length)c.rep='daily';
+    if(Array.isArray(r.times))c.times=r.times.filter(okT).slice(0,12);
+    var ev=parseInt(r.every,10);if(EVERY_OPTS.indexOf(ev)>=0)c.every=ev;
+    if(okT(r.first))c.first=r.first;
+    if(Array.isArray(r.meals))c.meals=r.meals.filter(function(k){return MEAL_OPTS.some(function(x){return x[0]===k})}).slice(0,10);
+    var dd=parseInt(r.days,10);if(dd>0&&dd<=3650)c.days=dd;
+    if(m==='fixed'&&!c.times.length)return;
+    if(m==='meal'&&!c.meals.length)return;
+    seen[id]=1;d.list.push(c);
+  });
+  var cut=addDays(dayStr(new Date()),-60);
+  (Array.isArray(o.log)?o.log:[]).forEach(function(l){if(l&&parseInt(l.rid,10)>0&&okD(l.day)&&okT(l.time)&&l.day>=cut)d.log.push({rid:parseInt(l.rid,10),day:l.day,time:l.time})});
+  return d;
+}
+function remLoad(){try{return remClean(JSON.parse(localStorage.getItem(RKEY)||'null'))}catch(e){return remDefault()}}
+var REM=remLoad();
+function remPersist(){try{localStorage.setItem(RKEY,JSON.stringify(REM))}catch(e){}}
+function remSave(){remPersist();remRenderCard();if(!$('#remSheet').hidden)remRenderSheet();remSyncSoon(true)}
+function remRestore(o){if(!o||typeof o!=='object')return;REM=remClean(o);remSave()}
+function remNewId(){var used={};REM.list.forEach(function(r){used[r.id]=1});for(var i=1;i<900;i++)if(!used[i])return i;return 0}
+function remById(id){return REM.list.filter(function(r){return r.id===id})[0]}
+
+function remTimes(r){
+  var a=[];
+  if(r.mode==='fixed')a=r.times.slice();
+  else if(r.mode==='interval'){var f=tmin(r.first),c=24/r.every;for(var k=0;k<c;k++)a.push(mt(f+k*r.every*60))}
+  else r.meals.forEach(function(k){var o=MEAL_OPTS.filter(function(x){return x[0]===k})[0];if(!o)return;var base=o[2]==='s'?REM.sleep.from:REM.meals[o[2]];a.push(mt(tmin(base)+o[3]))});
+  return a.filter(function(t,i){return a.indexOf(t)===i}).sort();
+}
+function remEnd(r){return r.days?addDays(r.start,r.days-1):null}
+function remEnded(r,td){var e=remEnd(r);return !!e&&td>e}
+function remDayOK(r,dd){if(r.rep==='weekdays')return r.wd.indexOf(dparse(dd).getDay())>=0;if(r.rep==='every')return daysBetween(r.start,dd)%r.ev===0;return true}
+function remActiveOn(r,dd){var e=remEnd(r);return r.on&&dd>=r.start&&(!e||dd<=e)&&remDayOK(r,dd)}
+function remTakenAt(rid,day,t){return REM.log.some(function(l){return l.rid===rid&&l.day===day&&l.time===t})}
+function inSleep(m){var f=tmin(REM.sleep.from),t=tmin(REM.sleep.to);return f>t?(m>=f||m<t):(m>=f&&m<t)}
+
+function remToday(){
+  var now=new Date(),td=dayStr(now),nm=now.getHours()*60+now.getMinutes(),out=[];
+  REM.list.forEach(function(r){
+    if(!remActiveOn(r,td))return;
+    remTimes(r).forEach(function(t){
+      if(td===r.start&&r.created&&toAt(td,t).getTime()<r.created-60000)return;
+      var m=tmin(t),st;
+      if(remTakenAt(r.id,td,t))st='taken';
+      else if(nm>m+REM.rep.n*REM.rep.gap+5)st='missed';
+      else if(nm>=m)st='due';
+      else st='later';
+      out.push({r:r,t:t,st:st});
+    });
+  });
+  out.sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0});
+  return out;
+}
+function remEndedList(){var td=dayStr(new Date());return REM.list.filter(function(r){return remEnded(r,td)&&!r.asked})}
+function remSummary(r){
+  var s,b=function(t){return '<bdi dir="ltr">'+fa(t)+'</bdi>'};
+  if(r.mode==='interval')s='هر '+fa(r.every)+' ساعت، از '+b(r.first);
+  else s=remTimes(r).map(b).join('، ');
+  if(r.rep==='weekdays')s=r.wd.slice().sort(function(a,b){return WD_ORDER.indexOf(a)-WD_ORDER.indexOf(b)}).map(function(w){return WD_NAME[w]}).join('، ')+' · '+s;
+  else if(r.rep==='every')s='هر '+fa(r.ev)+' روز · '+s;
+  var td=dayStr(new Date());
+  if(r.days){var left=daysBetween(td,remEnd(r))+1;s+=' · '+(left>0?fa(left)+' روز مانده':'دوره تمام شد')}
+  return s;
+}
+
+/* ---- UI: main-page card ---- */
+function remRenderCard(){
+  var el=$('#remCard');if(!el)return;
+  var h,ended=remEndedList().length;
+  if(!REM.list.length){
+    h='<div class="rc-top"><b>⏰ یادآور مصرف دارو</b></div><p>ساعت مصرف داروهایت را طبق دستور پزشک ثبت کن تا سر وقت یادآوری کند، حتی وقتی اپ بسته است.</p><div class="rc-acts"><button class="rc-btn" type="button" data-rem="new">ساخت اولین یادآور</button></div>';
+  }else{
+    var doses=remToday(),total=doses.length,taken=doses.filter(function(x){return x.st==='taken'}).length;
+    var due=doses.filter(function(x){return x.st==='due'})[0],next=doses.filter(function(x){return x.st==='later'})[0];
+    var missed=doses.filter(function(x){return x.st==='missed'}).length,line;
+    if(due)line='<div class="rc-now"><div><b>'+esc(due.r.name)+'</b><span>وقت مصرف: '+fa(due.t)+'</span></div><button class="rc-take" type="button" data-take="'+due.r.id+'|'+due.t+'">خوردم ✓</button></div>';
+    else if(next)line='<p>نوبت بعدی: <b>'+esc(next.r.name)+'</b> ساعت '+fa(next.t)+'</p>';
+    else if(total)line='<p>نوبت‌های امروز تمام شد ✓</p>';
+    else line='<p>امروز نوبتی نداری.</p>';
+    h='<div class="rc-top"><b>⏰ یادآور مصرف دارو</b><small>'+(total?fa(taken)+' از '+fa(total)+' امروز':'')+'</small></div>'+line+
+      (missed?'<p class="rc-miss">'+fa(missed)+' نوبت امروز ثبت نشده است.</p>':'')+
+      (ended?'<p class="rc-end">دورهٔ مصرف '+fa(ended)+' دارو تمام شده است.</p>':'')+
+      '<div class="rc-acts"><button class="rc-ghost" type="button" data-rem="open">همهٔ یادآورها</button></div>';
+  }
+  el.innerHTML=h;el.hidden=false;
+}
+$('#remCard').addEventListener('click',function(e){
+  var t=e.target.closest('[data-take]');if(t){var p=t.dataset.take.split('|');remTaken(+p[0],dayStr(new Date()),p[1]);return}
+  var b=e.target.closest('[data-rem]');if(!b)return;
+  if(b.dataset.rem==='new')openRemForm(0,'');else openRem();
+});
+
+/* ---- UI: reminders sheet ---- */
+function openRem(){remRenderSheet();$('#remSheet').hidden=false}
+function closeRem(){$('#remSheet').hidden=true}
+function remRenderSheet(){
+  var h='',td=dayStr(new Date());
+  if(!LN())h+='<p class="rem-note">یادآور فقط در اپ اندروید اعلان می‌فرستد. در مرورگر می‌توانی یادآورها را فقط ببینی و ویرایش کنی.</p>';
+  remEndedList().forEach(function(r){
+    h+='<div class="rem-ask"><span>دورهٔ مصرف «'+esc(r.name)+'» تمام شد. از یادآورها برش دارم؟</span><div class="acts"><button class="btn main" type="button" data-rdel="'+r.id+'">حذف یادآور</button><button class="btn" type="button" data-rkeep="'+r.id+'">ادامه بده (بدون پایان)</button></div></div>';
+  });
+  var doses=remToday();
+  h+='<div class="rem-sec">امروز</div>';
+  if(!doses.length)h+='<p class="rem-note">امروز نوبتی نداری.</p>';
+  doses.forEach(function(x){
+    var s,btn='';
+    if(x.st==='taken'){s='✓ خورده شد';btn='<button type="button" class="rem-link" data-untake="'+x.r.id+'|'+x.t+'">لغو</button>'}
+    else if(x.st==='missed'){s='ثبت نشده';btn='<button type="button" class="take" data-take="'+x.r.id+'|'+x.t+'">الان خوردم</button>'}
+    else if(x.st==='due'){s='وقتش رسیده';btn='<button type="button" class="take" data-take="'+x.r.id+'|'+x.t+'">خوردم ✓</button>'}
+    else s='بعداً';
+    h+='<div class="rem-row st-'+x.st+'"><div><b>'+esc(x.r.name)+'</b><small><bdi dir="ltr">'+fa(x.t)+'</bdi> · '+s+'</small></div>'+btn+'</div>';
+  });
+  h+='<div class="rem-sec">یادآورهای من</div>';
+  if(!REM.list.length)h+='<p class="rem-note">هنوز یادآوری نساخته‌ای.</p>';
+  REM.list.forEach(function(r){
+    h+='<div class="rem-row'+(r.on?'':' off')+'"><div><b>'+esc(r.name)+'</b><small>'+remSummary(r)+(r.on?'':' · خاموش')+'</small></div><div class="rbtns"><button type="button" data-ron="'+r.id+'">'+(r.on?'خاموش':'روشن')+'</button><button type="button" data-redit="'+r.id+'">ویرایش</button></div></div>';
+  });
+  $('#remBody').innerHTML=h;
+}
+$('#remSheet').addEventListener('click',function(e){
+  if(e.target.id==='remSheet'){closeRem();return}
+  var t=e.target.closest('[data-take]');if(t){var p=t.dataset.take.split('|');remTaken(+p[0],dayStr(new Date()),p[1]);return}
+  var u=e.target.closest('[data-untake]');if(u){var q=u.dataset.untake.split('|');remUntake(+q[0],dayStr(new Date()),q[1]);return}
+  var ed=e.target.closest('[data-redit]');if(ed){openRemForm(+ed.dataset.redit,'');return}
+  var on=e.target.closest('[data-ron]');if(on){var r=remById(+on.dataset.ron);if(r){r.on=!r.on;remSave()}return}
+  var dl=e.target.closest('[data-rdel]');if(dl){REM.list=REM.list.filter(function(x){return x.id!==+dl.dataset.rdel});remSave();toast('یادآور حذف شد');return}
+  var kp=e.target.closest('[data-rkeep]');if(kp){var k=remById(+kp.dataset.rkeep);if(k){k.days=null;k.asked=true;remSave();toast('یادآور بدون پایان ادامه دارد')}return}
+});
+$('#remClose').onclick=closeRem;
+$('#remNew').onclick=function(){openRemForm(0,'')};
+$('#remGear').onclick=openRemSet;
+
+/* ---- taken / not taken ---- */
+async function remTaken(rid,day,time){
+  if(!rid)return;
+  if(!remTakenAt(rid,day,time))REM.log.push({rid:rid,day:day,time:time});
+  remPersist();remRenderCard();if(!$('#remSheet').hidden)remRenderSheet();
+  toast('ثبت شد: خوردم ✓');
+  var p=LN();if(!p)return;
+  try{
+    var r=remById(rid),s=r?remTimes(r).indexOf(time):-1;
+    if(s>=0){var base=RID_MIN+rid*1000+s*40,off=1+(dayIdx(day)%3)*3,ids=[];for(var k=0;k<3;k++)ids.push({id:base+off+k});await p.cancel({notifications:ids})}
+  }catch(e){}
+  try{
+    var dl=await p.getDeliveredNotifications();
+    var rm=((dl&&dl.notifications)||[]).filter(function(n){return n.extra&&n.extra.rid===rid&&n.extra.time===time});
+    if(rm.length)await p.removeDeliveredNotifications({notifications:rm});
+  }catch(e){}
+}
+function remUntake(rid,day,time){
+  REM.log=REM.log.filter(function(l){return !(l.rid===rid&&l.day===day&&l.time===time)});
+  remPersist();remRenderCard();remRenderSheet();remSyncSoon(false);
+}
+
+/* ---- form ---- */
+function rfTemp(){return{mode:rf.mode,times:rf.times,every:rf.every,first:rf.first,meals:rf.meals}}
+function openRemForm(id,itemId){
+  var r=id?remById(id):null,nm='';
+  rf={id:r?r.id:0,mode:r?r.mode:'fixed',times:(r&&r.mode==='fixed')?r.times.slice():['08:00'],every:r?r.every:8,first:r?r.first:'08:00',meals:r?r.meals.slice():[],ack:false,rep:r?r.rep:'daily',wd:r?r.wd.slice():[],ev:r?r.ev:2,off:r?null:0};
+  if(r)nm=r.name;
+  else if(itemId){var it=state.items.filter(function(x){return x.id===itemId})[0];if(it)nm=it.name}
+  $('#rf-name').value=nm;
+  $('#rf-days').value=(r&&r.days)?String(r.days):'';
+  $('#rf-dl').innerHTML=state.items.filter(function(x){return !x.sample}).map(function(x){return '<option value="'+esc(x.name)+'">'}).join('');
+  $('#rft').textContent=r?'ویرایش یادآور':'یادآور جدید';
+  $('#rf-del').hidden=!r;$('#rf-warn').hidden=true;$('#rf-err').hidden=true;
+  rfRender();
+  $('#remForm').hidden=false;
+}
+function rfRender(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rfmode]'),function(b){b.setAttribute('aria-pressed',String(b.dataset.rfmode===rf.mode))});
+  $('#rf-p-fixed').hidden=rf.mode!=='fixed';$('#rf-p-interval').hidden=rf.mode!=='interval';$('#rf-p-meal').hidden=rf.mode!=='meal';
+  $('#rf-times').innerHTML=rf.times.map(function(t,i){return '<div class="rf-t"><input type="time" value="'+t+'" data-ti="'+i+'" aria-label="ساعت '+fa(i+1)+'">'+(rf.times.length>1?'<button type="button" data-trm="'+i+'" aria-label="حذف این ساعت">✕</button>':'')+'</div>'}).join('');
+  $('#rf-every').innerHTML=EVERY_OPTS.map(function(n){return '<button type="button" class="chip" data-every="'+n+'" aria-pressed="'+(rf.every===n)+'">هر '+fa(n)+' ساعت</button>'}).join('');
+  $('#rf-first').value=rf.first;
+  $('#rf-meals').innerHTML=MEAL_OPTS.map(function(o){return '<button type="button" class="chip" data-meal="'+o[0]+'" aria-pressed="'+(rf.meals.indexOf(o[0])>=0)+'">'+o[1]+'</button>'}).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rfrep]'),function(b){b.setAttribute('aria-pressed',String(b.dataset.rfrep===rf.rep))});
+  $('#rf-wd').hidden=rf.rep!=='weekdays';$('#rf-ev-box').hidden=rf.rep!=='every';
+  $('#rf-wd').innerHTML=WD_ORDER.map(function(w){return '<button type="button" class="chip" data-wd="'+w+'" aria-pressed="'+(rf.wd.indexOf(w)>=0)+'">'+WD_NAME[w]+'</button>'}).join('');
+  $('#rf-ev').value=rf.ev;
+  $('#rf-off').innerHTML=OFF_NAME.map(function(n,i){return '<button type="button" class="chip" data-off="'+i+'" aria-pressed="'+(rf.off===i)+'">'+n+'</button>'}).join('');
+  rfPrev();
+}
+function rfPrev(){
+  var p=$('#rf-prev'),ts=remTimes(rfTemp());
+  p.textContent=(rf.mode!=='fixed'&&ts.length)?'ساعت‌های یادآوری: '+ts.map(fa).join('، '):'';
+}
+$('#remForm').addEventListener('click',function(e){
+  if(e.target.id==='remForm'){$('#remForm').hidden=true;return}
+  var m=e.target.closest('[data-rfmode]');if(m){rf.mode=m.dataset.rfmode;$('#rf-warn').hidden=true;rfRender();return}
+  var rm=e.target.closest('[data-trm]');if(rm){rf.times.splice(+rm.dataset.trm,1);rfRender();return}
+  var ev=e.target.closest('[data-every]');if(ev){rf.every=+ev.dataset.every;rf.ack=false;$('#rf-warn').hidden=true;rfRender();return}
+  var rp=e.target.closest('[data-rfrep]');if(rp){rf.rep=rp.dataset.rfrep;rfRender();return}
+  var wd=e.target.closest('[data-wd]');if(wd){var w=+wd.dataset.wd,j=rf.wd.indexOf(w);if(j>=0)rf.wd.splice(j,1);else rf.wd.push(w);rfRender();return}
+  var of=e.target.closest('[data-off]');if(of){rf.off=+of.dataset.off;rfRender();return}
+  var ml=e.target.closest('[data-meal]');if(ml){var k=ml.dataset.meal,i=rf.meals.indexOf(k);if(i>=0)rf.meals.splice(i,1);else rf.meals.push(k);rfRender();return}
+});
+$('#remForm').addEventListener('input',function(e){
+  var ti=e.target.closest('[data-ti]');if(ti){var v=ti.value;if(okT(v))rf.times[+ti.dataset.ti]=v;return}
+  if(e.target.id==='rf-ev'){var n=parseInt(norm(e.target.value),10);if(n>=2&&n<=60)rf.ev=n;return}
+  if(e.target.id==='rf-first'){if(okT(e.target.value)){rf.first=e.target.value;rf.ack=false;$('#rf-warn').hidden=true;rfPrev()}}
+});
+$('#rf-addt').onclick=function(){if(rf.times.length>=12)return;rf.times.push('20:00');rfRender()};
+$('#rf-cancel').onclick=function(){$('#remForm').hidden=true};
+$('#rf-del').onclick=function(){
+  if(!rf.id)return;var r=remById(rf.id);if(!r)return;
+  if(!window.confirm('یادآور «'+r.name+'» حذف شود؟'))return;
+  REM.list=REM.list.filter(function(x){return x.id!==rf.id});$('#remForm').hidden=true;remSave();toast('یادآور حذف شد');
+};
+$('#rf-keep').onclick=function(){rf.ack=true;$('#rf-warn').hidden=true;rfSave()};
+$('#rf-manual').onclick=function(){
+  rf.times=remTimes(rfTemp());rf.mode='fixed';rf.ack=false;$('#rf-warn').hidden=true;rfRender();
+  toast('ساعت‌ها را مطابق نظر پزشک ویرایش کن');
+};
+$('#rf-save').onclick=function(){rfSave()};
+function rfErr(t){var e=$('#rf-err');e.textContent=t;e.hidden=false}
+function rfSave(){
+  $('#rf-err').hidden=true;
+  var name=$('#rf-name').value.trim();
+  if(!name){rfErr('نام دارو را بنویس.');return}
+  var dv=norm($('#rf-days').value).trim(),days=null;
+  if(dv){days=parseInt(dv,10);if(!(days>=1&&days<=3650)){rfErr('مدت مصرف باید بین ۱ تا ۳۶۵۰ روز باشد.');return}}
+  var tmp=rfTemp();
+  if(rf.mode==='fixed'){
+    tmp.times=rf.times.filter(okT);
+    if(!tmp.times.length){rfErr('حداقل یک ساعت وارد کن.');return}
+  }
+  if(rf.mode==='meal'&&!rf.meals.length){rfErr('حداقل یک وعده را انتخاب کن.');return}
+  if(rf.rep==='weekdays'&&!rf.wd.length){rfErr('حداقل یک روز هفته را انتخاب کن.');return}
+  if(rf.rep==='every'&&!(rf.ev>=2&&rf.ev<=60)){rfErr('فاصلهٔ روزها باید بین ۲ تا ۶۰ باشد.');return}
+  var ts=remTimes(tmp);
+  if(rf.mode==='interval'&&!rf.ack){
+    var bad=ts.filter(function(t){return inSleep(tmin(t))});
+    if(bad.length){
+      $('#rf-warn-t').textContent='یکی از آلارم‌ها در ساعت خواب‌ات می‌افتد ('+bad.map(fa).join('، ')+'). نگهش دارم، یا ساعت‌ها را خودت بر اساس نظر پزشک بگذاری؟';
+      $('#rf-warn').hidden=false;return;
+    }
+  }
+  var old=rf.id?remById(rf.id):null;
+  var r={id:old?old.id:remNewId(),name:name,itemId:old?old.itemId:'',mode:rf.mode,times:tmp.times.slice(),every:rf.every,first:rf.first,meals:rf.meals.slice(),start:old?old.start:dayStr(new Date()),days:days,on:old?old.on:true,asked:false,created:old?old.created:Date.now(),rep:rf.rep,wd:rf.wd.slice().sort(),ev:rf.ev};
+  if(!r.id){rfErr('تعداد یادآورها به حد مجاز رسیده است.');return}
+  if(old&&old.days!==days){r.start=dayStr(new Date());r.created=Date.now()}
+  if(rf.rep==='every'){if(rf.off!=null)r.start=addDays(dayStr(new Date()),rf.off);else if(old)r.start=old.start}
+  var it=state.items.filter(function(x){return x.name===name&&!x.sample})[0];if(it)r.itemId=it.id;
+  if(old)REM.list[REM.list.indexOf(old)]=r;else REM.list.push(r);
+  $('#remForm').hidden=true;
+  var first=!REM.bat;REM.bat=1;
+  remSave();
+  toast(first?'یادآور ساخته شد. راهنمای باتری را در «⚙ تنظیمات یادآور» ببین':'یادآور ذخیره شد',first?4200:2200);
+  if(!$('#remSheet').hidden)remRenderSheet();
+}
+
+/* ---- settings ---- */
+function openRemSet(){
+  $('#rs-b').value=REM.meals.b;$('#rs-l').value=REM.meals.l;$('#rs-d').value=REM.meals.d;
+  $('#rs-s').value=REM.sleep.from;$('#rs-w').value=REM.sleep.to;
+  $('#rs-n').value=String(REM.rep.n);$('#rs-g').value=String(REM.rep.gap);
+  $('#remSet').hidden=false;
+}
+$('#rs-close').onclick=function(){$('#remSet').hidden=true};
+$('#remSet').addEventListener('click',function(e){if(e.target.id==='remSet')$('#remSet').hidden=true});
+$('#rs-save').onclick=function(){
+  var g=function(id,d){var v=$(id).value;return okT(v)?v:d};
+  REM.meals.b=g('#rs-b',REM.meals.b);REM.meals.l=g('#rs-l',REM.meals.l);REM.meals.d=g('#rs-d',REM.meals.d);
+  REM.sleep.from=g('#rs-s',REM.sleep.from);REM.sleep.to=g('#rs-w',REM.sleep.to);
+  REM.rep.n=Math.max(0,Math.min(3,parseInt($('#rs-n').value,10)||0));
+  var gp=parseInt($('#rs-g').value,10);REM.rep.gap=[5,10,15,20].indexOf(gp)>=0?gp:10;
+  $('#remSet').hidden=true;remSave();toast('تنظیمات یادآور ذخیره شد');
+};
+function remChannel(p){return p.createChannel({id:'dose',name:'یادآور مصرف دارو',description:'یادآوری وقت مصرف داروها',importance:5,visibility:1,vibration:true})}
+function remActions(p){return p.registerActionTypes({types:[{id:'DOSE',actions:[{id:'taken',title:'خوردم'}]}]})}
+$('#remExact').onclick=async function(){
+  var p=LN();if(!p){toast('این بخش فقط در اپ اندروید کار می‌کند');return}
+  try{
+    var s=await p.checkExactNotificationSetting();
+    if(s&&s.exact_alarm==='granted'){toast('مجوز آلارم دقیق فعال است ✓');return}
+    toast('در صفحهٔ بعد، «آلارم‌ها و یادآورها» را برای داروچین روشن کن',4200);
+    await p.changeExactNotificationSetting();
+  }catch(e){toast('این گوشی نیازی به این مجوز ندارد یا قابل بررسی نیست')}
+};
+$('#remTest').onclick=async function(){
+  var p=LN();if(!p){toast('اعلان فقط در اپ اندروید کار می‌کند');return}
+  if(!(await nPerm(true))){toast('اجازهٔ اعلان داده نشده است');return}
+  try{await remChannel(p)}catch(e){}
+  try{await remActions(p)}catch(e){}
+  try{await p.schedule({notifications:[{id:900001,title:'وقت مصرف دارو',body:'این یک یادآور آزمایشی است',channelId:'dose',actionTypeId:'DOSE',extra:{test:1},schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true}}]});toast('تا ۵ ثانیه دیگر اعلان می‌آید؛ می‌توانی اپ را ببندی')}catch(e){toast('زمان‌بندی اعلان انجام نشد')}
+};
+
+/* ---- scheduling (Capacitor Local Notifications; ids >= 100000 belong to reminders) ---- */
+function remN(id,name,again,extra,schedule){
+  return{id:id,title:again?'یادآوری دوباره':'وقت مصرف دارو',body:again?name+' را هنوز نخورده‌ای. خوردی؟':name+' — وقت مصرف است',channelId:'dose',actionTypeId:'DOSE',extra:extra,schedule:schedule};
+}
+function remBuild(nowT,H){
+  var out=[],td=dayStr(new Date(nowT));
+  REM.list.forEach(function(r){
+    if(!r.on)return;
+    var end=remEnd(r);if(end&&td>end)return;
+    remTimes(r).forEach(function(t,s){
+      var base=RID_MIN+r.id*1000+s*40,hh=+t.slice(0,2),mm=+t.slice(3,5);
+      var left=end?daysBetween(td,end):-1;
+      if(r.rep==='every'||(end&&left<=14)){
+        var span=r.rep==='every'?(H===3?35:H===2?21:10):left;
+        for(var d=0;d<=span;d++){
+          var dd=addDays(td,d),at=toAt(dd,t);
+          if(end&&dd>end)break;
+          if(!remActiveOn(r,dd)||at.getTime()<=nowT+20000)continue;
+          out.push(remN(5000000+r.id*1000+s*40+d,r.name,false,{rid:r.id,time:t,day:dd},{at:at,allowWhileIdle:true}));
+        }
+      }else if(r.rep==='weekdays'){
+        r.wd.slice().sort().forEach(function(w,i){out.push(remN(base+10+i,r.name,false,{rid:r.id,time:t},{on:{weekday:w+1,hour:hh,minute:mm},allowWhileIdle:true}))});
+      }else{
+        out.push(remN(base,r.name,false,{rid:r.id,time:t},{on:{hour:hh,minute:mm},allowWhileIdle:true}));
+      }
+      for(var d2=0;d2<H;d2++){
+        var dd2=addDays(td,d2);
+        if(!remActiveOn(r,dd2)||remTakenAt(r.id,dd2,t))continue;
+        for(var k=1;k<=REM.rep.n;k++){
+          var at2=new Date(toAt(dd2,t).getTime()+k*REM.rep.gap*60000);
+          if(at2.getTime()<=nowT+20000)continue;
+          out.push(remN(base+1+(dayIdx(dd2)%3)*3+(k-1),r.name,true,{rid:r.id,time:t,day:dd2,k:k},{at:at2,allowWhileIdle:true}));
+        }
+      }
+    });
+  });
+  return out;
+}
+function remSyncSoon(ask){clearTimeout(remTimer);remTimer=setTimeout(function(){remSync(!!ask)},700)}
+async function remSync(ask){
+  var p=LN();if(!p)return;
+  if(remBusy){remAgain=true;return}
+  remBusy=true;
+  try{
+    var pend=await p.getPending();
+    var ids=((pend&&pend.notifications)||[]).filter(function(n){return n.id>=RID_MIN&&n.id!==900001}).map(function(n){return{id:n.id}});
+    if(ids.length)await p.cancel({notifications:ids});
+    var list=[];
+    for(var H=3;H>=1;H--){list=remBuild(Date.now(),H);if(list.length<=180)break}
+    if(!list.length)return;
+    if(!(await nPerm(!!ask)))return;
+    try{await remChannel(p)}catch(e){}
+    try{await remActions(p)}catch(e){}
+    await p.schedule({notifications:list});
+  }catch(e){}
+  finally{remBusy=false;if(remAgain){remAgain=false;remSyncSoon(false)}}
+}
+function remListen(){
+  var p=LN();if(!p||!p.addListener)return;
+  try{
+    p.addListener('localNotificationActionPerformed',function(ev){
+      try{
+        var ex=ev&&ev.notification&&ev.notification.extra;
+        if(!ex||!ex.rid)return;
+        if(ev.actionId==='taken')remTaken(+ex.rid,ex.day||dayStr(new Date()),ex.time);
+        else openRem();
+      }catch(e){}
+    });
+  }catch(e){}
+}
+function remBoot(){
+  remListen();
+  var p=LN();if(p){try{remActions(p)}catch(e){}}
+  remRenderCard();
+  remSync(false);
+  setInterval(function(){remRenderCard();if(!$('#remSheet').hidden)remRenderSheet()},60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){remRenderCard();if(!$('#remSheet').hidden)remRenderSheet();remSyncSoon(false)}});
+}
+function remBadge(it){var n=REM.list.filter(function(r){return r.itemId===it.id||r.name===it.name}).length;return n?' ('+fa(n)+')':''}
 
 initSheet();initMoveSheet();load();render();
 
@@ -1150,7 +1686,7 @@ function nBuild(cfg,items,nowT){
   });
   var one={30:'حدود یک ماه دیگر به تاریخ انقضا می‌رسد',7:'یک هفته دیگر به تاریخ انقضا می‌رسد',0:'امروز تاریخ انقضایش است'};
   var many={30:'حدود یک ماه دیگر به تاریخ انقضا می‌رسند',7:'یک هفته دیگر به تاریخ انقضا می‌رسند',0:'امروز تاریخ انقضایشان است'};
-  return Object.keys(groups).map(function(k){return groups[k]}).sort(function(a,b){return a.at-b.at||a.off-b.off}).slice(0,450).map(function(g,i){
+  return Object.keys(groups).map(function(k){return groups[k]}).sort(function(a,b){return a.at-b.at||a.off-b.off}).slice(0,300).map(function(g,i){
     var n=g.names.length,body=n===1?g.names[0]+' '+one[g.off]:g.names.slice(0,3).join('، ')+(n>3?' و '+fa(n-3)+' داروی دیگر':'')+' '+many[g.off];
     return{id:i+1,title:'داروچین',body:body,channelId:'expiry',schedule:{at:g.at,allowWhileIdle:true}};
   });
@@ -1161,7 +1697,8 @@ async function nSync(ask){
   nBusy=true;
   try{
     var cfg=nGet(),pend=await p.getPending();
-    if(pend&&pend.notifications&&pend.notifications.length)await p.cancel({notifications:pend.notifications.map(function(n){return{id:n.id}})});
+    var oldN=((pend&&pend.notifications)||[]).filter(function(n){return n.id<100000});
+    if(oldN.length)await p.cancel({notifications:oldN.map(function(n){return{id:n.id}})});
     if(!cfg.on)return;
     if(!(await nPerm(!!ask)))return;
     try{await p.createChannel({id:'expiry',name:'هشدار انقضای دارو',description:'یادآوری نزدیک شدن تاریخ انقضای داروها',importance:4,visibility:1})}catch(e){}
@@ -1191,6 +1728,9 @@ $('#nTest').onclick=async function(){
 /* Android back button: close the top-most open layer first, leave the app only when nothing is open */
 function closeTopLayer(){
   var t=$('#tour');if(t&&!t.hidden){if(ti>0)showSlide(ti-1);return true}
+  if(!$('#remSet').hidden){$('#remSet').hidden=true;return true}
+  if(!$('#remForm').hidden){$('#remForm').hidden=true;return true}
+  if(!$('#remSheet').hidden){closeRem();return true}
   if(!$('#locSheet').hidden){closeLocSheet();return true}
   if(!$('#mvSheet').hidden){closeMoveSheet();return true}
   if(!$('#nSheet').hidden){$('#nSheet').hidden=true;return true}
@@ -1202,6 +1742,7 @@ function closeTopLayer(){
 }
 (function(){var A=P('App');if(!A||!A.addListener)return;A.addListener('backButton',function(){if(!closeTopLayer()){try{A.exitApp()}catch(e){}}})})();
 nSync(false);
+remBoot();
 openTour();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}
 </script>

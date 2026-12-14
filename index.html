@@ -576,6 +576,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
       </div>
     </div>
     <p class="rf-prev" id="rf-prev"></p>
+    <div class="field"><label for="rf-dose">تعداد در هر نوبت (مثلاً چند قرص یا چند عدد؛ از موجودی کم می‌شود)</label><input id="rf-dose" type="number" inputmode="numeric" min="1" max="20" value="1"></div>
     <div class="field"><label for="rf-days">مدت مصرف به روز (اختیاری، خالی = بدون پایان)</label><input id="rf-days" type="number" inputmode="numeric" min="1" max="3650" placeholder="مثلاً ۷"></div>
     <div class="rf-warn" id="rf-warn" hidden>
       <p id="rf-warn-t"></p>
@@ -1287,9 +1288,10 @@ function remClean(o){
     if(!r||typeof r.name!=='string')return;
     var id=parseInt(r.id,10);if(!(id>0&&id<900)||seen[id])return;
     var m=(r.mode==='interval'||r.mode==='meal')?r.mode:'fixed';
-    var c={id:id,name:r.name.slice(0,80),itemId:typeof r.itemId==='string'?r.itemId.slice(0,40):'',mode:m,times:[],every:8,first:'08:00',meals:[],start:okD(r.start)?r.start:dayStr(new Date()),days:null,on:r.on!==false,asked:!!r.asked,created:parseInt(r.created,10)||0,rep:'daily',wd:[],ev:2};
+    var c={id:id,name:r.name.slice(0,80),itemId:typeof r.itemId==='string'?r.itemId.slice(0,40):'',mode:m,times:[],every:8,first:'08:00',meals:[],start:okD(r.start)?r.start:dayStr(new Date()),days:null,on:r.on!==false,asked:!!r.asked,created:parseInt(r.created,10)||0,rep:'daily',wd:[],ev:2,dose:1};
     if(r.rep==='weekdays'||r.rep==='every')c.rep=r.rep;
     if(Array.isArray(r.wd))c.wd=r.wd.map(function(x){return parseInt(x,10)}).filter(function(x,i,a){return x>=0&&x<=6&&a.indexOf(x)===i}).sort();
+    var dsx=parseInt(r.dose,10);if(dsx>=1&&dsx<=20)c.dose=dsx;
     var evd=parseInt(r.ev,10);if(evd>=2&&evd<=60)c.ev=evd;
     if(c.rep==='weekdays'&&!c.wd.length)c.rep='daily';
     if(Array.isArray(r.times))c.times=r.times.filter(okT).slice(0,12);
@@ -1302,7 +1304,7 @@ function remClean(o){
     seen[id]=1;d.list.push(c);
   });
   var cut=addDays(dayStr(new Date()),-60);
-  (Array.isArray(o.log)?o.log:[]).forEach(function(l){if(l&&parseInt(l.rid,10)>0&&okD(l.day)&&okT(l.time)&&l.day>=cut)d.log.push({rid:parseInt(l.rid,10),day:l.day,time:l.time})});
+  (Array.isArray(o.log)?o.log:[]).forEach(function(l){if(l&&parseInt(l.rid,10)>0&&okD(l.day)&&okT(l.time)&&l.day>=cut){var e={rid:parseInt(l.rid,10),day:l.day,time:l.time},dq=parseInt(l.d,10);if(dq>=1&&dq<=20&&typeof l.iid==='string'&&l.iid){e.d=dq;e.iid=l.iid.slice(0,40)}d.log.push(e)}});
   return d;
 }
 function remLoad(){try{return remClean(JSON.parse(localStorage.getItem(RKEY)||'null'))}catch(e){return remDefault()}}
@@ -1426,9 +1428,19 @@ $('#remGear').onclick=openRemSet;
 /* ---- taken / not taken ---- */
 async function remTaken(rid,day,time){
   if(!rid)return;
-  if(!remTakenAt(rid,day,time))REM.log.push({rid:rid,day:day,time:time});
+  var msg='ثبت شد: خوردم ✓';
+  if(!remTakenAt(rid,day,time)){
+    var ent={rid:rid,day:day,time:time},r0=remById(rid),it0=remStockFor(r0);
+    if(it0){
+      var ds=r0.dose||1,dz=Math.min(ds,it0.qty);
+      if(dz>0){it0.qty-=dz;ent.d=dz;ent.iid=it0.id;save();render();msg+=' · '+fa(dz)+' '+it0.unit+' از موجودی کم شد'}
+      if(it0.qty===0)msg+=' · موجودی «'+it0.name+'» تمام شد';
+      else if(it0.qty<ds*3)msg+=' · فقط '+fa(it0.qty)+' '+it0.unit+' مانده، وقت خرید است';
+    }
+    REM.log.push(ent);
+  }
   remPersist();remRenderCard();if(!$('#remSheet').hidden)remRenderSheet();
-  toast('ثبت شد: خوردم ✓');
+  toast(msg,4200);
   var p=LN();if(!p)return;
   try{
     var r=remById(rid),s=r?remTimes(r).indexOf(time):-1;
@@ -1440,7 +1452,16 @@ async function remTaken(rid,day,time){
     if(rm.length)await p.removeDeliveredNotifications({notifications:rm});
   }catch(e){}
 }
+function remStockFor(r){
+  if(!r)return null;
+  return state.items.filter(function(x){return !x.sample&&x.id===r.itemId})[0]||state.items.filter(function(x){return !x.sample&&x.name===r.name})[0]||null;
+}
 function remUntake(rid,day,time){
+  var ent=REM.log.filter(function(l){return l.rid===rid&&l.day===day&&l.time===time})[0];
+  if(ent&&ent.d&&ent.iid){
+    var it=state.items.filter(function(x){return x.id===ent.iid})[0];
+    if(it){it.qty=Math.min(9999,it.qty+ent.d);save();render();toast('لغو شد؛ '+fa(ent.d)+' '+it.unit+' به موجودی برگشت',3200)}
+  }
   REM.log=REM.log.filter(function(l){return !(l.rid===rid&&l.day===day&&l.time===time)});
   remPersist();remRenderCard();remRenderSheet();remSyncSoon(false);
 }
@@ -1454,6 +1475,7 @@ function openRemForm(id,itemId){
   else if(itemId){var it=state.items.filter(function(x){return x.id===itemId})[0];if(it)nm=it.name}
   $('#rf-name').value=nm;
   $('#rf-days').value=(r&&r.days)?String(r.days):'';
+  $('#rf-dose').value=String(r?(r.dose||1):1);
   $('#rf-dl').innerHTML=state.items.filter(function(x){return !x.sample}).map(function(x){return '<option value="'+esc(x.name)+'">'}).join('');
   $('#rft').textContent=r?'ویرایش یادآور':'یادآور جدید';
   $('#rf-del').hidden=!r;$('#rf-warn').hidden=true;$('#rf-err').hidden=true;
@@ -1513,6 +1535,8 @@ function rfSave(){
   if(!name){rfErr('نام دارو را بنویس.');return}
   var dv=norm($('#rf-days').value).trim(),days=null;
   if(dv){days=parseInt(dv,10);if(!(days>=1&&days<=3650)){rfErr('مدت مصرف باید بین ۱ تا ۳۶۵۰ روز باشد.');return}}
+  var dz=parseInt(norm($('#rf-dose').value).trim(),10);
+  if(!(dz>=1&&dz<=20)){rfErr('تعداد در هر نوبت باید عددی بین ۱ تا ۲۰ باشد.');return}
   var tmp=rfTemp();
   if(rf.mode==='fixed'){
     tmp.times=rf.times.filter(okT);
@@ -1530,7 +1554,7 @@ function rfSave(){
     }
   }
   var old=rf.id?remById(rf.id):null;
-  var r={id:old?old.id:remNewId(),name:name,itemId:old?old.itemId:'',mode:rf.mode,times:tmp.times.slice(),every:rf.every,first:rf.first,meals:rf.meals.slice(),start:old?old.start:dayStr(new Date()),days:days,on:old?old.on:true,asked:false,created:old?old.created:Date.now(),rep:rf.rep,wd:rf.wd.slice().sort(),ev:rf.ev};
+  var r={id:old?old.id:remNewId(),name:name,itemId:old?old.itemId:'',mode:rf.mode,times:tmp.times.slice(),every:rf.every,first:rf.first,meals:rf.meals.slice(),start:old?old.start:dayStr(new Date()),days:days,on:old?old.on:true,asked:false,created:old?old.created:Date.now(),rep:rf.rep,wd:rf.wd.slice().sort(),ev:rf.ev,dose:dz};
   if(!r.id){rfErr('تعداد یادآورها به حد مجاز رسیده است.');return}
   if(old&&old.days!==days){r.start=dayStr(new Date());r.created=Date.now()}
   if(rf.rep==='every'){if(rf.off!=null)r.start=addDays(dayStr(new Date()),rf.off);else if(old)r.start=old.start}

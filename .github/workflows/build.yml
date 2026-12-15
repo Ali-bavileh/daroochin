@@ -175,6 +175,7 @@ jobs:
                 if (id >= 0) nm.cancel(id);
 
                 int canceled = 0;
+                StringBuilder found = new StringBuilder();
                 int bs = ex.optInt("bs", 0);
                 if (bs > 0) {
                   try {
@@ -185,12 +186,13 @@ jobs:
                       int nid = bs + off + k;
                       nm.cancel(nid);
                       int fl = PendingIntent.FLAG_NO_CREATE;
-                      if (Build.VERSION.SDK_INT >= 23) fl |= PendingIntent.FLAG_IMMUTABLE;
+                      if (Build.VERSION.SDK_INT >= 31) fl |= PendingIntent.FLAG_MUTABLE;
                       PendingIntent pi = PendingIntent.getBroadcast(this, nid, new Intent(this, pub), fl);
                       if (pi != null) {
                         am.cancel(pi);
                         pi.cancel();
                         canceled++;
+                        found.append(nid).append(' ');
                       }
                     }
                   } catch (Throwable e) {
@@ -198,7 +200,7 @@ jobs:
                     return true;
                   }
                 }
-                dbg("ok id=" + id + " تکرار لغوشده=" + canceled);
+                dbg("ok id=" + id + " bs=" + bs + " day=" + day + " تکرار لغوشده=" + canceled + " [" + found + "]");
                 return true;
               } catch (Throwable e) {
                 dbg("error " + e);

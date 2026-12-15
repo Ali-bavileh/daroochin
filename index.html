@@ -1621,12 +1621,12 @@ function remBuild(nowT,H){
           var dd=addDays(td,d),at=toAt(dd,t);
           if(end&&dd>end)break;
           if(!remActiveOn(r,dd)||at.getTime()<=nowT+20000)continue;
-          out.push(remN(5000000+r.id*1000+s*40+d,r.name,false,{rid:r.id,time:t,day:dd},{at:at,allowWhileIdle:true}));
+          out.push(remN(5000000+r.id*1000+s*40+d,r.name,false,{bs:base,rid:r.id,time:t,day:dd},{at:at,allowWhileIdle:true}));
         }
       }else if(r.rep==='weekdays'){
-        r.wd.slice().sort().forEach(function(w,i){out.push(remN(base+10+i,r.name,false,{rid:r.id,time:t},{on:{weekday:w+1,hour:hh,minute:mm},allowWhileIdle:true}))});
+        r.wd.slice().sort().forEach(function(w,i){out.push(remN(base+10+i,r.name,false,{bs:base,rid:r.id,time:t},{on:{weekday:w+1,hour:hh,minute:mm},allowWhileIdle:true}))});
       }else{
-        out.push(remN(base,r.name,false,{rid:r.id,time:t},{on:{hour:hh,minute:mm},allowWhileIdle:true}));
+        out.push(remN(base,r.name,false,{bs:base,rid:r.id,time:t},{on:{hour:hh,minute:mm},allowWhileIdle:true}));
       }
       for(var d2=0;d2<H;d2++){
         var dd2=addDays(td,d2);
@@ -1634,7 +1634,7 @@ function remBuild(nowT,H){
         for(var k=1;k<=REM.rep.n;k++){
           var at2=new Date(toAt(dd2,t).getTime()+k*REM.rep.gap*60000);
           if(at2.getTime()<=nowT+20000)continue;
-          out.push(remN(base+1+(dayIdx(dd2)%3)*3+(k-1),r.name,true,{rid:r.id,time:t,day:dd2,k:k},{at:at2,allowWhileIdle:true}));
+          out.push(remN(base+1+(dayIdx(dd2)%3)*3+(k-1),r.name,true,{bs:base,rid:r.id,time:t,day:dd2,k:k},{at:at2,allowWhileIdle:true}));
         }
       }
     });
@@ -1673,13 +1673,32 @@ function remListen(){
     });
   }catch(e){}
 }
+var remPBusy=false;
+function PREF(){try{return window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Preferences||null}catch(e){return null}}
+/* doses recorded natively when the notification button was pressed without opening the app */
+async function remPending(){
+  var P=PREF();if(!P||remPBusy)return;
+  remPBusy=true;
+  try{
+    var g=await P.get({key:'dosePending'}),v=g&&g.value,n=0;
+    if(v){
+      var a=JSON.parse(v);
+      if(Array.isArray(a))for(var i=0;i<a.length;i++){var x=a[i];if(x&&+x.rid>0&&okD(x.day)&&okT(x.time)){await remTaken(+x.rid,x.day,x.time);n++}}
+      await P.remove({key:'dosePending'});
+    }
+    var d=await P.get({key:'doseDbg'});
+    if(d&&d.value){await P.remove({key:'doseDbg'});toast('تشخیص اعلان: '+d.value,7000)}
+  }catch(e){}
+  remPBusy=false;
+}
 function remBoot(){
   remListen();
+  remPending();
   var p=LN();if(p){try{remActions(p)}catch(e){}}
   remRenderCard();
   remSync(false);
   setInterval(function(){remRenderCard();if(!$('#remSheet').hidden)remRenderSheet()},60000);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){remRenderCard();if(!$('#remSheet').hidden)remRenderSheet();remSyncSoon(false)}});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){remPending();remRenderCard();if(!$('#remSheet').hidden)remRenderSheet();remSyncSoon(false)}});
 }
 function remBadge(it){var n=REM.list.filter(function(r){return r.itemId===it.id||r.name===it.name}).length;return n?' ('+fa(n)+')':''}
 

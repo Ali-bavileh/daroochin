@@ -125,7 +125,7 @@ jobs:
                     String sv = (String) v;
                     if (sv.equals("taken")) {
                       taken = true;
-                    } else if (sv.startsWith("{") && sv.contains("\"rid\"")) {
+                    } else if (sv.startsWith("{")) {
                       try {
                         note = new JSONObject(sv);
                       } catch (Throwable e) {
@@ -140,6 +140,13 @@ jobs:
                 }
                 JSONObject ex = note.optJSONObject("extra");
                 if (ex == null) ex = note;
+                if (ex.optInt("test", 0) == 1) {
+                  NotificationManager tn = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  int tid = note.optInt("id", -1);
+                  if (tid >= 0) tn.cancel(tid);
+                  dbg("test ok id=" + tid);
+                  return true;
+                }
                 int rid = ex.optInt("rid", 0);
                 String time = ex.optString("time", "");
                 if (rid <= 0 || time.length() != 5) {

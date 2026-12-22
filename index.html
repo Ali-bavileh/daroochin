@@ -1013,7 +1013,7 @@ function delMed(id,ask){
     state.items.splice(Math.min(idx,state.items.length),0,target);save();render();
     if(rs.length){rs.forEach(function(r){if(!REM.list.some(function(x){return x.id===r.id}))REM.list.push(r)});remSave()}
     toast('دارو برگشت'+(rs.length?' همراه با یادآورها':''));
-  },8000);
+  },15000);
 }
 function openSheet(id){
   var it=state.items.filter(function(i){return i.id===id})[0];
@@ -1040,7 +1040,7 @@ function openSheet(id){
   setTimeout(function(){$('#f-name').focus()},30);
 }
 function closeSheet(){$('#sheet').hidden=true;$('#sugg').hidden=true;unkArmed=null;state.editing=null}
-function undoToast(t,label,fn,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'<button type="button" class="tact">'+esc(label)+'</button></span>';var b=el.querySelector('.tact');b.onclick=function(){clearTimeout(toast.t);el.innerHTML='';fn()};clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||8000)}
+function undoToast(t,label,fn,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'<button type="button" class="tact">'+esc(label)+'</button></span>';var b=el.querySelector('.tact');b.onclick=function(){clearTimeout(toast.t);el.innerHTML='';fn()};clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||15000)}
 function toast(t,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||2200)}
 
 

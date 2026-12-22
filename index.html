@@ -168,6 +168,7 @@ button{cursor:pointer}
 .err{margin:0;color:var(--bad);font-size:.85rem}
 .toast{position:fixed;inset:auto 0 calc(84px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;justify-content:center;pointer-events:none}
 .toast span{background:var(--sign);color:#E9FFF4;padding:8px 18px;border-radius:999px;font-size:.9rem}
+.toast .tact{pointer-events:auto;margin-inline-start:12px;padding:3px 12px;border:1.5px solid #E9FFF4;border-radius:999px;background:transparent;color:#E9FFF4;font:inherit;font-weight:700}
 .hint{font-size:.8rem;color:var(--muted)}
 @media (max-width:420px){.hours{display:none}.sign h1{font-size:1.7rem}.cross{width:50px;height:50px}}
 @media (prefers-reduced-motion:no-preference){.fab{transition:transform .12s}.fab:active{transform:scale(.97)}}
@@ -383,7 +384,7 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
       <ul class="alert-list" id="alertList"></ul>
     </section>
     <section class="backup-reminder" id="backupReminder" hidden>
-      <span>برای حفظ اطلاعات داروها، مدتی است پشتیبان نگرفته‌ای.</span>
+      <span>از آخرین پشتیبان‌گیری، داروها یا یادآورها تغییر کرده‌اند. یک فایل پشتیبان بگیر و برای خودت بفرست.</span>
       <button type="button" id="doBackup">پشتیبان‌گیری الان</button>
     </section>
     <div id="demo"></div>
@@ -662,7 +663,7 @@ $('#todayLbl').innerHTML='<b>'+fa(tj.jd)+' '+MN[tj.jm-1]+'</b>'+fa(tj.jy);
 
 var state={items:[],filter:'all',q:'',editing:null,sortMode:{}};
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state.items))}catch(e){}nSyncSoon()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state.items))}catch(e){}try{if(!localStorage.getItem('daroochin-dirty'))localStorage.setItem('daroochin-dirty',String(Date.now()))}catch(e){}nSyncSoon()}
 function load(){
   var raw=null;
   // First priority: the original app's data key. Never overwrite it during migration.
@@ -742,7 +743,9 @@ function render(){
 
   // Backup reminder appears only when no backup has been copied in the last 30 days.
   var lastBackup=0;try{lastBackup=Number(localStorage.getItem('daroochin-last-backup')||0)}catch(e){}
-  var remind=!lastBackup||Date.now()-lastBackup>30*24*60*60*1000;
+  var dirty=0;try{dirty=Number(localStorage.getItem('daroochin-dirty')||0)}catch(e){}
+  var hasReal=state.items.some(function(i){return !i.sample});
+  var remind=hasReal&&(!lastBackup||(dirty>lastBackup&&Date.now()-lastBackup>7*24*60*60*1000));
   $('#backupReminder').hidden=!remind;
 
   $('#demo').innerHTML=state.items.some(function(i){return i.sample})?'<div class="demo">اطلاعات این قفسه‌ها نمونه نمایشی است و داروی واقعی شما نیست. <button type="button" id="clearDemo">پاک کردن نمونه‌ها</button></div>':'';
@@ -998,6 +1001,20 @@ function initSheet(){
   $('#f-d').onchange=preview;
 }
 var delArmed=null;
+function medReminders(it){return REM.list.filter(function(r){return r.itemId===it.id||(!r.itemId&&r.name===it.name)})}
+function delMed(id,ask){
+  var target=state.items.filter(function(i){return i.id===id})[0];if(!target)return;
+  var rs=medReminders(target);
+  if(ask&&!window.confirm('داروی «'+target.name+'» حذف شود؟'+(rs.length?'\n'+fa(rs.length)+' یادآور این دارو هم حذف می‌شود.':'')))return;
+  var idx=state.items.indexOf(target);
+  state.items=state.items.filter(function(i){return i.id!==id});save();render();
+  if(rs.length){var ids=rs.map(function(r){return r.id});REM.list=REM.list.filter(function(r){return ids.indexOf(r.id)<0});remSave()}
+  undoToast('دارو حذف شد','بازگردانی',function(){
+    state.items.splice(Math.min(idx,state.items.length),0,target);save();render();
+    if(rs.length){rs.forEach(function(r){if(!REM.list.some(function(x){return x.id===r.id}))REM.list.push(r)});remSave()}
+    toast('دارو برگشت'+(rs.length?' همراه با یادآورها':''));
+  },8000);
+}
 function openSheet(id){
   var it=state.items.filter(function(i){return i.id===id})[0];
   state.editing=it?it.id:null;
@@ -1023,6 +1040,7 @@ function openSheet(id){
   setTimeout(function(){$('#f-name').focus()},30);
 }
 function closeSheet(){$('#sheet').hidden=true;$('#sugg').hidden=true;unkArmed=null;state.editing=null}
+function undoToast(t,label,fn,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'<button type="button" class="tact">'+esc(label)+'</button></span>';var b=el.querySelector('.tact');b.onclick=function(){clearTimeout(toast.t);el.innerHTML='';fn()};clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||8000)}
 function toast(t,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||2200)}
 
 
@@ -1097,7 +1115,7 @@ $('#sheet').addEventListener('click',function(e){if(e.target.id==='sheet')closeS
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#del').onclick=function(){
   if(delArmed){clearTimeout(delArmed);delArmed=null;
-    state.items=state.items.filter(function(i){return i.id!==state.editing});save();closeSheet();render();toast('دارو حذف شد');return}
+    var did=state.editing;closeSheet();delMed(did,false);return}
   $('#del').textContent='دوباره بزن تا حذف شود';
   delArmed=setTimeout(function(){delArmed=null;$('#del').textContent='حذف'},3000);
 };
@@ -1127,7 +1145,7 @@ $('#list').addEventListener('click',function(e){
   var id=b.closest('.med').dataset.id,act=b.dataset.act;
   if(act==='edit'){openSheet(id);return}
   if(act==='rem'){openRemForm(0,id);return}
-  if(act==='delete'){var target=state.items.filter(function(i){return i.id===id})[0];if(!target)return;if(!window.confirm('داروی «'+target.name+'» حذف شود؟'))return;state.items=state.items.filter(function(i){return i.id!==id});save();render();toast('دارو حذف شد');return}
+  if(act==='delete'){delMed(id,true);return}
   state.items.forEach(function(i){if(i.id===id){i.qty=Math.max(0,i.qty+(act==='inc'?1:-1));i.sample=false}});
   save();render();
 });
@@ -1156,7 +1174,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#bkShee
 $('#bkCopy').onclick=function(){
 
   var txt=JSON.stringify({app:'daroo-khaneh',v:1,rem:REM,items:state.items.filter(function(i){return !i.sample})});
-  try{navigator.clipboard.writeText(txt).then(function(){try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){};$('#backupReminder').hidden=true;toast('پشتیبان کپی شد')},function(){bkFallback(txt)})}catch(e){bkFallback(txt)}
+  try{navigator.clipboard.writeText(txt).then(function(){try{localStorage.setItem('daroochin-last-backup',String(Date.now()));localStorage.removeItem('daroochin-dirty')}catch(e){};$('#backupReminder').hidden=true;toast('پشتیبان کپی شد')},function(){bkFallback(txt)})}catch(e){bkFallback(txt)}
 };
 function restoreFromText(raw){
   var er=$('#bkErr');er.hidden=true;
@@ -1208,7 +1226,7 @@ $('#bkFile').onclick=function(){
   $('#bkErr').hidden=true;toast('در حال ساخت فایل…',1500);
   var txt=JSON.stringify({app:'daroo-khaneh',v:1,saved:fileStamp(),rem:REM,items:state.items.filter(function(i){return !i.sample})});
   sendFile('daroochin-backup-'+fileStamp()+'.json',txt,'application/json','پشتیبان داروچین').then(function(){
-    try{localStorage.setItem('daroochin-last-backup',String(Date.now()))}catch(e){}
+    try{localStorage.setItem('daroochin-last-backup',String(Date.now()));localStorage.removeItem('daroochin-dirty')}catch(e){}
     $('#backupReminder').hidden=true;toast('فایل پشتیبان آماده شد');
   },fileFail);
 };
@@ -1464,7 +1482,7 @@ async function remTaken(rid,day,time){
   var p=LN();if(!p)return;
   try{
     var r=remById(rid),s=r?remTimes(r).indexOf(time):-1;
-    if(s>=0){var base=RID_MIN+rid*1000+s*40,off=1+(dayIdx(day)%3)*3,ids=[];for(var k=0;k<3;k++)ids.push({id:base+off+k});await p.cancel({notifications:ids})}
+    if(s>=0){var base=RID_MIN+rid*1000+s*40,off=1+(dayIdx(day)%7)*3,ids=[];for(var k=0;k<3;k++)ids.push({id:base+off+k});await p.cancel({notifications:ids})}
   }catch(e){}
   try{
     var dl=await p.getDeliveredNotifications();
@@ -1653,7 +1671,7 @@ function remBuild(nowT,H){
           out.push(remN(5000000+r.id*1000+s*40+d,r.name,false,{bs:base,rid:r.id,time:t,day:dd},{at:at,allowWhileIdle:true}));
         }
       }else if(r.rep==='weekdays'){
-        r.wd.slice().sort().forEach(function(w,i){out.push(remN(base+10+i,r.name,false,{bs:base,rid:r.id,time:t},{on:{weekday:w+1,hour:hh,minute:mm},allowWhileIdle:true}))});
+        r.wd.slice().sort().forEach(function(w,i){out.push(remN(base+22+i,r.name,false,{bs:base,rid:r.id,time:t},{on:{weekday:w+1,hour:hh,minute:mm},allowWhileIdle:true}))});
       }else{
         out.push(remN(base,r.name,false,{bs:base,rid:r.id,time:t},{on:{hour:hh,minute:mm},allowWhileIdle:true}));
       }
@@ -1663,7 +1681,7 @@ function remBuild(nowT,H){
         for(var k=1;k<=REM.rep.n;k++){
           var at2=new Date(toAt(dd2,t).getTime()+k*REM.rep.gap*60000);
           if(at2.getTime()<=nowT+20000)continue;
-          out.push(remN(base+1+(dayIdx(dd2)%3)*3+(k-1),r.name,true,{bs:base,rid:r.id,time:t,day:dd2,k:k},{at:at2,allowWhileIdle:true}));
+          out.push(remN(base+1+(dayIdx(dd2)%7)*3+(k-1),r.name,true,{bs:base,rid:r.id,time:t,day:dd2,k:k},{at:at2,allowWhileIdle:true}));
         }
       }
     });
@@ -1680,7 +1698,7 @@ async function remSync(ask){
     var ids=((pend&&pend.notifications)||[]).filter(function(n){return n.id>=RID_MIN&&n.id!==900001}).map(function(n){return{id:n.id}});
     if(ids.length)await p.cancel({notifications:ids});
     var list=[];
-    for(var H=3;H>=1;H--){list=remBuild(Date.now(),H);if(list.length<=180)break}
+    for(var H=7;H>=1;H--){list=remBuild(Date.now(),H);if(list.length<=200)break}
     if(!list.length)return;
     if(!(await nPerm(!!ask)))return;
     try{await remChannel(p)}catch(e){}
@@ -1758,7 +1776,7 @@ function nBuild(cfg,items,nowT){
   });
   var one={30:'حدود یک ماه دیگر به تاریخ انقضا می‌رسد',7:'یک هفته دیگر به تاریخ انقضا می‌رسد',0:'امروز تاریخ انقضایش است'};
   var many={30:'حدود یک ماه دیگر به تاریخ انقضا می‌رسند',7:'یک هفته دیگر به تاریخ انقضا می‌رسند',0:'امروز تاریخ انقضایشان است'};
-  return Object.keys(groups).map(function(k){return groups[k]}).sort(function(a,b){return a.at-b.at||a.off-b.off}).slice(0,300).map(function(g,i){
+  return Object.keys(groups).map(function(k){return groups[k]}).sort(function(a,b){return a.at-b.at||a.off-b.off}).slice(0,200).map(function(g,i){
     var n=g.names.length,body=n===1?g.names[0]+' '+one[g.off]:g.names.slice(0,3).join('، ')+(n>3?' و '+fa(n-3)+' داروی دیگر':'')+' '+many[g.off];
     return{id:i+1,title:'داروچین',body:body,channelId:'expiry',schedule:{at:g.at,allowWhileIdle:true}};
   });

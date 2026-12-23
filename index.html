@@ -356,6 +356,18 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 html{font-size:calc(16px*var(--fs,1))}
 body{font-size:1rem}
 .step{width:44px;height:44px}
+.med .top{align-items:center;gap:10px}
+.mi{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center}
+.mi svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.st-ok .mi{color:var(--ok);background:var(--ok-bg)}.st-warn .mi{color:var(--warn);background:var(--warn-bg)}.st-bad .mi{color:var(--bad);background:var(--bad-bg)}
+.ttl{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ttl h3{font-size:1.05rem}
+.tl{color:var(--muted);font-size:.85rem}
+.ttl .ty.unv{border:1px solid var(--line);background:var(--bg);margin-inline-start:6px}
+.qty{flex-wrap:wrap}
+.qn{color:var(--muted);font-size:.85rem;margin-inline-start:auto}
+.qty .qn b{color:var(--ink);font-size:inherit;min-width:0;text-align:start}
+.note1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fsbar{position:fixed;inset:auto 12px calc(16px + env(safe-area-inset-bottom,0px)) 12px;z-index:40;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
 .fsbar[hidden]{display:none}
 .fsbar button{min-width:48px;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;padding:0 10px}
@@ -807,16 +819,36 @@ function render(){
   }
   renderLocationOptions();
 }
+var MI={
+pill:'<circle cx="9" cy="9" r="5.5"/><circle cx="15.5" cy="15.5" r="5.5"/><path d="M6.6 8.2a2.6 2.6 0 011.6-1.6"/>',
+caps:'<g transform="rotate(-45 12 12)"><rect x="2.5" y="8" width="19" height="8" rx="4"/><path d="M12 8v8"/></g>',
+bottle:'<path d="M10 3h4v3h-4z"/><path d="M8 9a3 3 0 013-3h2a3 3 0 013 3v10a2 2 0 01-2 2h-4a2 2 0 01-2-2z"/><path d="M8 13h8M8 17h8"/>',
+drop:'<path d="M10 3h4v4h-4z"/><path d="M9 7h6v3l-1.5 1.5V15a1.5 1.5 0 01-3 0v-3.5L9 10z"/><path d="M12 21c-.9-1.1-1.4-1.8-1.4-2.4a1.4 1.4 0 012.8 0c0 .6-.5 1.3-1.4 2.4z"/>',
+tube:'<path d="M7 3h10v3H7z"/><path d="M7.5 6h9l-1.8 13.5a1 1 0 01-1 .9h-3.4a1 1 0 01-1-.9z"/>',
+spray:'<rect x="8" y="9" width="8" height="12" rx="2"/><path d="M10 9V6h4v3M10 6L7 5M7 8H5M7 11l-2 1"/>',
+amp:'<path d="M12 2v4M10 6h4l1 4v9a3 3 0 01-6 0v-9z"/><path d="M9.5 13h5"/>',
+gen:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>'};
+function typeIcon(t){
+  t=t||'';var k='gen';
+  if(/کپسول/.test(t))k='caps';else if(/قرص/.test(t))k='pill';
+  else if(/قطره (چشمی|بینی|گوشی)/.test(t))k='drop';
+  else if(/شربت|قطره/.test(t))k='bottle';
+  else if(/پماد|کرم|ژل/.test(t))k='tube';
+  else if(/اسپری/.test(t))k='spray';
+  else if(/آمپول/.test(t))k='amp';
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">'+MI[k]+'</svg>';
+}
 function card(x){
   var it=x.it;
   return '<article class="med st-'+x.st+'" data-id="'+it.id+'">'+
-    '<div class="top"><h3>'+esc(it.name)+'</h3><span class="stamp">'+STAMP[x.st]+'</span></div>'+
-    (it.type?'<span class="ty">'+esc(it.type)+'</span>':'')+(it.unverified?'<span class="ty unv" title="این اسم در فهرست داروها نبود">اسم تأییدنشده</span>':'')+
-    '<div class="qty"><button class="step" type="button" data-act="dec" aria-label="کم کردن یکی">−</button><b>'+fa(it.qty)+'</b><button class="step" type="button" data-act="inc" aria-label="اضافه کردن یکی">+</button><span class="u">'+esc(it.unit)+(it.qty===0&&!itOpen(it)?' · تمام شده':'')+'</span></div>'+
-    (itPer(it)?'<p class="note">هر '+esc(it.unit)+' '+fa(itPer(it))+' عدد'+(itOpen(it)?' · <b>+ '+fa(itOpen(it))+' عدد از '+esc(it.unit)+' بازشده</b>':'')+'</p>':'')+
+    '<div class="top"><span class="mi" aria-hidden="true">'+typeIcon(it.type)+'</span><div class="ttl"><h3>'+esc(it.name)+'</h3>'+
+      ((it.type||it.unverified)?'<span class="tl">'+esc(it.type||'')+(it.unverified?' <span class="ty unv" title="این اسم در فهرست داروها نبود">اسم تأییدنشده</span>':'')+'</span>':'')+
+    '</div><span class="stamp">'+STAMP[x.st]+'</span></div>'+
+    '<div class="qty"><button class="step" type="button" data-act="dec" aria-label="کم کردن یکی">−</button><b>'+fa(it.qty)+'</b><button class="step" type="button" data-act="inc" aria-label="اضافه کردن یکی">+</button><span class="u">'+esc(it.unit)+(it.qty===0&&!itOpen(it)?' · تمام شده':'')+'</span>'+
+      (itPer(it)?'<span class="qn">هر '+esc(it.unit)+' '+fa(itPer(it))+' عدد'+(itOpen(it)?' · <b>+ '+fa(itOpen(it))+' عدد باز</b>':'')+'</span>':'')+'</div>'+
     '<p class="exp">انقضا: '+x.label+(x.glabel?' <bdi dir="ltr" class="gl">'+x.glabel+'</bdi>':'')+' · <b>'+x.left+'</b></p>'+
     (lowItem(it)?'<p class="note"><b>موجودی کم:</b> فقط '+esc(fmtStock(it))+' باقی مانده</p>':'')+
-    (it.note?'<p class="note">'+esc(it.note)+'</p>':'')+
+    (it.note?'<p class="note note1">'+esc(it.note)+'</p>':'')+
     '<div class="links"><button class="edit" type="button" data-act="edit">ویرایش</button><button class="edit" type="button" data-act="rem" aria-label="یادآور مصرف '+esc(it.name)+'">🔔 یادآور'+remBadge(it)+'</button><button class="med-delete-icon" type="button" data-act="delete" aria-label="حذف '+esc(it.name)+'" title="حذف دارو">🗑</button><a class="glink" href="'+gurl(it.name+(it.type?' '+it.type:''))+'" target="_blank" rel="noopener noreferrer">کاربرد و دوز در گوگل</a></div></article>'
 }
 

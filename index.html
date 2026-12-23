@@ -356,6 +356,11 @@ body{color:var(--ink);background:var(--bg);color-scheme:light}
 html{font-size:calc(16px*var(--fs,1))}
 body{font-size:1rem}
 .step{width:44px;height:44px}
+.fsbar{position:fixed;inset:auto 12px calc(16px + env(safe-area-inset-bottom,0px)) 12px;z-index:40;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 10px;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+.fsbar[hidden]{display:none}
+.fsbar button{min-width:48px;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;padding:0 10px}
+.fsbar button:disabled{opacity:.4}
+.fsbar span{min-width:84px;text-align:center;font-weight:700;color:var(--ink)}
 .chip{padding:9px 16px}
 .med-delete-icon{width:34px;height:34px}
 .links{gap:8px 10px}
@@ -464,6 +469,13 @@ body{font-size:1rem}
     <div class="acts"><button class="btn main" type="button" id="lOk">ذخیره</button><button class="btn" type="button" id="lCancel">انصراف</button></div>
   </div>
 </div>
+<div class="fsbar" id="fsBar" role="group" aria-label="اندازهٔ متن" hidden>
+  <button type="button" id="fsMinus" aria-label="متن کوچک‌تر">A−</button>
+  <span id="fsLbl">عادی</span>
+  <button type="button" id="fsPlus" aria-label="متن بزرگ‌تر">A+</button>
+  <button type="button" id="fsReset">عادی</button>
+  <button type="button" id="fsClose" aria-label="بستن">✕</button>
+</div>
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <div class="sheet" id="sheet" hidden>
@@ -556,7 +568,8 @@ body{font-size:1rem}
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="rft">
     <h2 id="rft">یادآور جدید</h2>
     <p class="hint">ساعت‌ها را دقیقاً طبق دستور پزشک یا برگهٔ دارو وارد کن. اپ خودش ساعتی پیشنهاد نمی‌دهد و جایگزین دستور پزشک نیست.</p>
-    <div class="field"><label for="rf-name">نام دارو</label><input id="rf-name" type="text" maxlength="80" list="rf-dl" autocomplete="off" placeholder="مثلاً قرص فشار"><datalist id="rf-dl"></datalist></div>
+    <div class="field"><label for="rf-name">نام دارو</label><input id="rf-name" type="text" maxlength="80" autocomplete="off" placeholder="مثلاً قرص فشار"></div>
+    <div class="sugg" id="rf-sugg" hidden></div>
     <div class="field"><span class="lbl">نحوهٔ یادآوری</span>
       <div class="seg" role="group" aria-label="نحوهٔ یادآوری">
         <button type="button" data-rfmode="fixed" aria-pressed="true">ساعت مشخص</button>
@@ -1053,11 +1066,17 @@ function openSheet(id){
   setTimeout(function(){$('#f-name').focus()},30);
 }
 function closeSheet(){$('#sheet').hidden=true;$('#sugg').hidden=true;unkArmed=null;state.editing=null}
-var FS_STEPS=[1,1.12,1.25],FS_NAMES=['عادی','بزرگ','خیلی بزرگ'];
+var FS_STEPS=[0.9,1,1.12,1.25,1.4],FS_NAMES=['کوچک','عادی','بزرگ','خیلی بزرگ','بسیار بزرگ'],FS_KEY='daroochin-fs2';
 function fsApply(i){try{document.documentElement.style.setProperty('--fs',String(FS_STEPS[i]))}catch(e){}}
-function fsGet(){var i=0;try{i=parseInt(localStorage.getItem('daroochin-fs'),10)}catch(e){}return(i>=0&&i<3)?i:0}
-function cycleFs(){var i=(fsGet()+1)%3;try{localStorage.setItem('daroochin-fs',String(i))}catch(e){}fsApply(i);toast('اندازهٔ متن: '+FS_NAMES[i])}
+function fsGet(){var i=1;try{var v=localStorage.getItem(FS_KEY);if(v!==null)i=parseInt(v,10)}catch(e){}return(i>=0&&i<FS_STEPS.length)?i:1}
+function fsSet(i){i=Math.max(0,Math.min(FS_STEPS.length-1,i));try{localStorage.setItem(FS_KEY,String(i))}catch(e){}fsApply(i);fsShow()}
+function fsShow(){var i=fsGet();$('#fsLbl').textContent=FS_NAMES[i];$('#fsMinus').disabled=i===0;$('#fsPlus').disabled=i===FS_STEPS.length-1}
+function openFs(){fsShow();$('#fsBar').hidden=false}
 fsApply(fsGet());
+$('#fsMinus').onclick=function(){fsSet(fsGet()-1)};
+$('#fsPlus').onclick=function(){fsSet(fsGet()+1)};
+$('#fsReset').onclick=function(){fsSet(1)};
+$('#fsClose').onclick=function(){$('#fsBar').hidden=true};
 function undoToast(t,label,fn,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'<button type="button" class="tact">'+esc(label)+'</button></span>';var b=el.querySelector('.tact');b.onclick=function(){clearTimeout(toast.t);el.innerHTML='';fn()};clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||15000)}
 function toast(t,ms){var el=$('#toast');el.innerHTML='<span>'+esc(t)+'</span>';clearTimeout(toast.t);toast.t=setTimeout(function(){el.innerHTML=''},ms||2200)}
 
@@ -1306,7 +1325,7 @@ var menuToggle=$('#menuToggle'),menuPanel=$('#menuPanel');
 function refreshMenuSort(){var group=$('#menuSortGroup'),valid=!!activeSortShelf&&!!openCabinets[activeSortShelf];group.hidden=!valid;if(!valid)return;var mode=state.sortMode[activeSortShelf]||'expiry';$('#menuSortExpiry').classList.toggle('chosen',mode==='expiry');$('#menuSortName').classList.toggle('chosen',mode==='name');$('#menuSortExpiry').textContent=(mode==='expiry'?'✓ ':'')+'بر اساس تاریخ انقضا';$('#menuSortName').textContent=(mode==='name'?'✓ ':'')+'بر اساس نام دارو'}
 function setMenu(open){if(open)refreshMenuSort();menuPanel.hidden=!open;menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'بستن منو':'باز کردن منو')}
 menuToggle.onclick=function(){setMenu(menuPanel.hidden)};
-menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;if(action==='fs'){setMenu(false);cycleFs();return}setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#qClose').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='notif')nOpen();if(action==='rem')openRem();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
+menuPanel.addEventListener('click',function(e){var sb=e.target.closest('[data-menu-sort]');if(sb){if(activeSortShelf&&openCabinets[activeSortShelf]){state.sortMode[activeSortShelf]=sb.dataset.menuSort;render();toast('نحوه مرتب‌سازی این قفسه تغییر کرد')}setMenu(false);return}var b=e.target.closest('[data-menu]');if(!b)return;var action=b.dataset.menu;if(action==='fs'){setMenu(false);openFs();return}setMenu(false);if(action==='add')openSheet(null);if(action==='search'){$('#q').hidden=false;$('#qClose').hidden=false;$('#q').focus();window.scrollTo({top:0,behavior:'smooth'})}if(action==='copy')$('#copy').click();if(action==='backup')$('#bk').click();if(action==='export')$('#export').click();if(action==='intro')openTour();if(action==='notif')nOpen();if(action==='rem')openRem();if(action==='samples'){if(state.items.some(function(i){return i.sample})){toast('داروهای نمونه از قبل وجود دارند')}else{state.items=state.items.concat(seed());save();render();toast('۲۴ داروی نمونه اضافه شد')}}});
 document.addEventListener('click',function(e){if(!e.target.closest('.menu-wrap'))setMenu(false)});
 
 /* ===== Dose reminders (یادآور مصرف دارو) ===== */
@@ -1536,12 +1555,24 @@ function openRemForm(id,itemId){
   rf.stkT=(r&&(r.stk===0||r.stk===1))?1:0;rf.stk=rf.stkT?r.stk:rfStkGuess();rfStkRender();
   $('#rf-days').value=(r&&r.days)?String(r.days):'';
   $('#rf-dose').value=String(r?(r.dose||1):1);
-  $('#rf-dl').innerHTML=state.items.filter(function(x){return !x.sample}).map(function(x){return '<option value="'+esc(x.name)+'">'}).join('');
+  $('#rf-sugg').hidden=true;
   $('#rft').textContent=r?'ویرایش یادآور':'یادآور جدید';
   $('#rf-del').hidden=!r;$('#rf-warn').hidden=true;$('#rf-err').hidden=true;
   rfRender();
   $('#remForm').hidden=false;
 }
+function rfSuggRender(){
+  var box=$('#rf-sugg'),v=dn($('#rf-name').value),names=[],seen={};
+  state.items.forEach(function(x){if(x.sample||seen[x.name])return;seen[x.name]=1;if(!v||dn(x.name).indexOf(v)>=0)names.push(x.name)});
+  if(!names.length||(names.length===1&&dn(names[0])===v)){box.hidden=true;box.innerHTML='';return}
+  names=names.slice(0,8);
+  box.innerHTML=names.map(function(n,i){return '<button type="button" data-rs="'+i+'">'+esc(n)+'</button>'}).join('');
+  box._n=names;box.hidden=false;
+}
+$('#rf-name').addEventListener('input',rfSuggRender);
+$('#rf-name').addEventListener('focus',rfSuggRender);
+$('#rf-name').addEventListener('blur',function(){setTimeout(function(){$('#rf-sugg').hidden=true},180)});
+$('#rf-sugg').addEventListener('click',function(e){var b=e.target.closest('[data-rs]');if(!b)return;var n=$('#rf-sugg')._n[+b.dataset.rs];if(!n)return;$('#rf-name').value=n;$('#rf-sugg').hidden=true;$('#rf-name').dispatchEvent(new Event('input'));$('#rf-name').focus()});
 function rfStkRender(){var on=rf.stk!==0,b=$('#rf-stk');b.setAttribute('aria-pressed',String(on));b.textContent=on?'✓ بله، کم شود (دکمهٔ اعلان: «خوردم»)':'✕ نه، کم نشود (دکمهٔ اعلان: «استفاده شد»)';$('#rf-dose-f').hidden=!on;$('#rf-stk-h').textContent=on?'مناسب قرص، کپسول، آمپول و شیاف.':'مناسب پماد، کرم، شربت، قطره و اسپری؛ فقط ثبت می‌شود و چیزی از موجودی کم نمی‌شود.'}
 function rfStkGuess(){var nm=$('#rf-name').value.trim(),it=state.items.filter(function(x){return x.name===nm&&!x.sample})[0];return it?(typeCounts(it.type)?1:0):1}
 $('#rf-stk').onclick=function(){rf.stk=rf.stk===0?1:0;rf.stkT=1;rfStkRender()};
